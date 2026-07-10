@@ -1,0 +1,3235 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>内评智控Harness</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+SC:wght@300;400;500;700;800&display=swap" rel="stylesheet">
+  <style>
+    /* ===========================================
+       CSS CUSTOM PROPERTIES
+       =========================================== */
+    :root {
+      --stage-bg: #02030a;
+      --slide-bg: #02030a;
+      --panel: rgba(255, 255, 255, 0.055);
+      --panel-strong: rgba(255, 255, 255, 0.088);
+      --line: rgba(210, 235, 255, 0.16);
+      --line-strong: rgba(120, 218, 255, 0.42);
+      --text-primary: #f7fbff;
+      --text-secondary: rgba(235, 243, 255, 0.78);
+      --text-muted: rgba(220, 232, 246, 0.54);
+      --cyan: #58f0ff;
+      --blue: #1d78ff;
+      --violet: #8b5cff;
+      --green: #76ffd7;
+      --amber: #ffd36a;
+      --red: #ff6b84;
+      --deep: #02030a;
+      --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+      --duration-normal: 0.7s;
+    }
+
+    /* ===========================================
+       FIXED 16:9 STAGE: MANDATORY BASE STYLES
+       Include this ENTIRE file in every presentation.
+       Slides are authored at 1920x1080 and scaled as a whole.
+       =========================================== */
+
+    /* 1. Lock the browser viewport */
+    html,
+    body {
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        overflow: hidden;
+        background: var(--stage-bg, #000);
+    }
+
+    /* 2. Full-window deck viewport */
+    .deck-viewport {
+        position: fixed;
+        inset: 0;
+        overflow: hidden;
+        background: var(--stage-bg, #000);
+    }
+
+    /* 3. Fixed 16:9 design canvas.
+       JavaScript sets transform: translate(...) scale(...). */
+    .deck-stage {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        transform-origin: 0 0;
+        background: var(--slide-bg, #fff);
+    }
+
+    /* 4. Slides stack inside the fixed stage.
+       Content must be laid out at 1920x1080, not reflowed per device. */
+    .slide {
+        position: absolute;
+        inset: 0;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        display: block;
+        visibility: hidden;
+        opacity: 0;
+        pointer-events: none;
+        background: var(--slide-bg, #fff);
+    }
+
+    .slide.active,
+    .slide.visible {
+        visibility: visible;
+        opacity: 1;
+        pointer-events: auto;
+        z-index: 1;
+    }
+
+    /* 5. Keep media inside authored slide bounds */
+    img,
+    video,
+    canvas,
+    svg {
+        max-width: 100%;
+        max-height: 100%;
+    }
+
+    /* 6. Presentation chrome stays outside the slide design system */
+    .deck-controls {
+        position: fixed;
+        left: 50%;
+        bottom: 22px;
+        transform: translateX(-50%);
+        z-index: 1000;
+    }
+
+    /* 7. Print one fixed-size slide per page */
+    @media print {
+        html,
+        body {
+            width: 1920px;
+            height: auto;
+            overflow: visible;
+            background: #fff;
+        }
+
+        .deck-viewport {
+            position: static;
+            overflow: visible;
+            background: #fff;
+        }
+
+        .deck-stage {
+            position: static;
+            width: auto;
+            height: auto;
+            transform: none !important;
+            background: none;
+        }
+
+        .slide {
+            position: relative;
+            display: block !important;
+            visibility: visible !important;
+            opacity: 1 !important;
+            pointer-events: auto !important;
+            width: 1920px;
+            height: 1080px;
+            break-after: page;
+            page-break-after: always;
+        }
+
+        .slide:last-child {
+            break-after: auto;
+            page-break-after: auto;
+        }
+
+        .deck-controls {
+            display: none !important;
+        }
+    }
+
+    /* 8. Reduced motion */
+    @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+            animation-duration: 0.01ms !important;
+            transition-duration: 0.2s !important;
+        }
+    }
+
+    /* ===========================================
+       BASE TYPOGRAPHY AND BACKGROUND
+       =========================================== */
+    * { box-sizing: border-box; }
+
+    body {
+      font-family: "Noto Sans SC", sans-serif;
+      color: var(--text-primary);
+    }
+
+    .slide {
+      background:
+        radial-gradient(circle at 52% 82%, rgba(29, 120, 255, 0.15), transparent 30%),
+        radial-gradient(circle at 50% 15%, rgba(88, 240, 255, 0.08), transparent 18%),
+        linear-gradient(180deg, #030511 0%, #02030a 58%, #010107 100%);
+      isolation: isolate;
+    }
+
+    .aurora {
+      position: absolute;
+      inset: -160px;
+      z-index: 0;
+      background:
+        radial-gradient(ellipse at 50% 90%, rgba(70, 164, 255, 0.22), transparent 33%),
+        radial-gradient(ellipse at 32% 15%, rgba(107, 56, 255, 0.13), transparent 32%),
+        radial-gradient(ellipse at 72% 18%, rgba(88, 240, 255, 0.10), transparent 26%);
+      filter: blur(28px);
+      animation: aurora-drift 12s ease-in-out infinite alternate;
+    }
+
+    .grain {
+      position: absolute;
+      inset: 0;
+      z-index: 20;
+      pointer-events: none;
+      opacity: 0.105;
+      mix-blend-mode: screen;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='256' height='256' filter='url(%23n)' opacity='0.52'/%3E%3C/svg%3E");
+    }
+
+    .stage-grid {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      opacity: 0.44;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.028) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.024) 1px, transparent 1px);
+      background-size: 80px 80px;
+      mask-image: radial-gradient(circle at 50% 54%, black, transparent 75%);
+    }
+
+    .ribbon-canvas {
+      position: absolute;
+      inset: 0;
+      width: 1920px;
+      height: 1080px;
+      z-index: 2;
+      opacity: 0.98;
+    }
+
+    .content {
+      position: absolute;
+      inset: 0;
+      z-index: 8;
+      padding: 94px 118px;
+    }
+
+    .topbar {
+      position: absolute;
+      top: 74px;
+      left: 118px;
+      right: 118px;
+      z-index: 12;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: rgba(240, 247, 255, 0.66);
+      font-family: "Manrope", "Noto Sans SC", sans-serif;
+      font-size: 17px;
+    }
+
+    .mini-brand {
+      display: flex;
+      align-items: center;
+      gap: 13px;
+      font-weight: 700;
+      color: rgba(240, 247, 255, 0.90);
+    }
+
+    .brand-logo,
+    .hero-logo {
+      display: block;
+      overflow: visible;
+    }
+
+    .brand-logo {
+      width: 34px;
+      height: 34px;
+      filter: drop-shadow(0 0 18px rgba(88, 240, 255, 0.18));
+    }
+
+    .hero-logo {
+      width: 82px;
+      height: 82px;
+      margin: 0 auto 28px;
+      filter: drop-shadow(0 0 34px rgba(88, 240, 255, 0.20));
+    }
+
+    .logo-shell {
+      fill: rgba(255, 255, 255, 0.035);
+      stroke: rgba(236, 248, 255, 0.88);
+      stroke-width: 1.6;
+    }
+
+    .logo-rail {
+      stroke: rgba(247, 251, 255, 0.96);
+      stroke-width: 3.4;
+      stroke-linecap: round;
+    }
+
+    .logo-bridge {
+      stroke: rgba(88, 240, 255, 0.92);
+      stroke-width: 3.2;
+      stroke-linecap: round;
+    }
+
+    .logo-orbit {
+      fill: none;
+      stroke: rgba(88, 240, 255, 0.42);
+      stroke-width: 1.8;
+      stroke-linecap: round;
+    }
+
+    .logo-dot {
+      fill: #58f0ff;
+      filter: drop-shadow(0 0 10px rgba(88, 240, 255, 0.72));
+    }
+
+    .page-title {
+      position: absolute;
+      top: 155px;
+      left: 118px;
+      right: 118px;
+      z-index: 10;
+    }
+
+    .section-kicker {
+      margin-bottom: 18px;
+      font-family: "Manrope", "Noto Sans SC", sans-serif;
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: rgba(88, 240, 255, 0.82);
+    }
+
+    h1, h2, h3, p { margin: 0; }
+
+    h1 {
+      font-family: "Manrope", "Noto Sans SC", sans-serif;
+      font-size: 76px;
+      line-height: 1.02;
+      font-weight: 800;
+      letter-spacing: 0;
+      color: var(--text-primary);
+      text-shadow: 0 0 34px rgba(88, 240, 255, 0.14);
+    }
+
+    h2 {
+      font-family: "Manrope", "Noto Sans SC", sans-serif;
+      font-size: 58px;
+      line-height: 1.12;
+      font-weight: 800;
+      letter-spacing: 0;
+      color: var(--text-primary);
+    }
+
+    h3 {
+      font-size: 28px;
+      line-height: 1.28;
+      font-weight: 800;
+      color: rgba(248, 252, 255, 0.96);
+    }
+
+    .lead {
+      margin-top: 22px;
+      width: 890px;
+      font-size: 27px;
+      line-height: 1.55;
+      font-weight: 300;
+      color: var(--text-secondary);
+    }
+
+    .accent { color: var(--cyan); }
+    .muted { color: var(--text-muted); }
+    .mono { font-family: "Manrope", "Noto Sans SC", sans-serif; }
+
+    .glass {
+      background:
+        linear-gradient(180deg, rgba(255,255,255,0.092), rgba(255,255,255,0.040)),
+        rgba(255,255,255,0.030);
+      border: 1px solid var(--line);
+      box-shadow: 0 22px 70px rgba(0,0,0,0.30), inset 0 1px 0 rgba(255,255,255,0.10);
+      backdrop-filter: blur(22px);
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      height: 38px;
+      padding: 0 16px;
+      border: 1px solid rgba(88, 240, 255, 0.23);
+      border-radius: 999px;
+      background: rgba(88, 240, 255, 0.06);
+      color: rgba(222, 247, 255, 0.82);
+      font-size: 17px;
+      font-weight: 700;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 99px;
+      background: var(--cyan);
+      box-shadow: 0 0 18px rgba(88, 240, 255, 0.70);
+    }
+
+    .reveal {
+      opacity: 0;
+      transform: translateY(30px);
+      transition: opacity var(--duration-normal) var(--ease-out-expo),
+                  transform var(--duration-normal) var(--ease-out-expo),
+                  filter var(--duration-normal) var(--ease-out-expo);
+    }
+
+    .reveal-left {
+      opacity: 0;
+      transform: translateX(-46px);
+      transition: opacity 0.75s var(--ease-out-expo), transform 0.75s var(--ease-out-expo);
+    }
+
+    .reveal-scale {
+      opacity: 0;
+      transform: scale(0.96);
+      transition: opacity 0.82s var(--ease-out-expo), transform 0.82s var(--ease-out-expo);
+    }
+
+    .visible .reveal,
+    .visible .reveal-left,
+    .visible .reveal-scale {
+      opacity: 1;
+      transform: translate(0, 0) scale(1);
+      filter: none;
+    }
+
+    .d1 { transition-delay: 0.10s; }
+    .d2 { transition-delay: 0.20s; }
+    .d3 { transition-delay: 0.30s; }
+    .d4 { transition-delay: 0.40s; }
+    .d5 { transition-delay: 0.52s; }
+    .d6 { transition-delay: 0.64s; }
+
+    /* ===========================================
+       TITLE SLIDE
+       =========================================== */
+    .title-hero {
+      position: absolute;
+      top: 382px;
+      left: 0;
+      width: 1920px;
+      z-index: 8;
+      text-align: center;
+      pointer-events: none;
+    }
+
+    .title-hero .kicker {
+      margin-bottom: 18px;
+      font-family: "Manrope", "Noto Sans SC", sans-serif;
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: rgba(88, 240, 255, 0.78);
+    }
+
+    .title-hero .subtitle {
+      margin-top: 24px;
+      font-size: 30px;
+      line-height: 1.35;
+      font-weight: 300;
+      color: var(--text-secondary);
+    }
+
+    .horizon {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 166px;
+      height: 2px;
+      z-index: 4;
+      background: linear-gradient(90deg, transparent, rgba(80, 180, 255, 0.20), rgba(114, 83, 255, 0.42), rgba(88, 240, 255, 0.22), transparent);
+      box-shadow: 0 0 44px rgba(65, 148, 255, 0.36);
+    }
+
+    /* ===========================================
+       POLICY SLIDE
+       =========================================== */
+    .policy-wall {
+      position: absolute;
+      left: 118px;
+      right: 118px;
+      bottom: 110px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 26px;
+      z-index: 9;
+    }
+
+    .policy-card {
+      min-height: 460px;
+      padding: 34px;
+      border-radius: 8px;
+      position: relative;
+    }
+
+    .policy-date {
+      font-family: "Manrope", sans-serif;
+      font-size: 21px;
+      font-weight: 800;
+      color: var(--cyan);
+    }
+
+    .policy-card h3 {
+      margin-top: 22px;
+      min-height: 92px;
+    }
+
+    .quote {
+      margin-top: 32px;
+      padding-top: 26px;
+      border-top: 1px solid rgba(255,255,255,0.12);
+      font-size: 24px;
+      line-height: 1.58;
+      color: rgba(239, 247, 255, 0.82);
+    }
+
+    .policy-signal {
+      position: absolute;
+      left: 118px;
+      top: 390px;
+      width: 1080px;
+      height: 58px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 999px;
+      font-size: 22px;
+      font-weight: 800;
+      color: rgba(247, 252, 255, 0.94);
+      z-index: 11;
+    }
+
+    /* ===========================================
+       TIMELINE AND CHAIN SLIDES
+       =========================================== */
+    .timeline {
+      position: absolute;
+      left: 162px;
+      right: 162px;
+      top: 700px;
+      height: 4px;
+      z-index: 8;
+    }
+
+    .timeline::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      height: 4px;
+      z-index: 0;
+      background: linear-gradient(90deg, rgba(88,240,255,0.08), rgba(88,240,255,0.70), rgba(139,92,255,0.62), rgba(88,240,255,0.06));
+      box-shadow: 0 0 42px rgba(88, 240, 255, 0.22);
+    }
+
+    .timeline-node {
+      position: absolute;
+      top: -280px;
+      width: 310px;
+      min-height: 230px;
+      padding: 28px;
+      border-radius: 8px;
+      z-index: 2;
+    }
+
+    .timeline-node::after {
+      content: "";
+      position: absolute;
+      left: 46px;
+      bottom: -60px;
+      width: 14px;
+      height: 14px;
+      border-radius: 99px;
+      background: var(--cyan);
+      box-shadow: 0 0 24px rgba(88, 240, 255, 0.72);
+    }
+
+    .timeline-node .label {
+      font-family: "Manrope", sans-serif;
+      font-size: 18px;
+      color: rgba(88, 240, 255, 0.82);
+      font-weight: 800;
+    }
+
+    .timeline-node p {
+      margin-top: 16px;
+      font-size: 24px;
+      line-height: 1.45;
+      color: var(--text-secondary);
+    }
+
+    .chain {
+      position: absolute;
+      left: 132px;
+      right: 132px;
+      top: 440px;
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 26px;
+      z-index: 8;
+    }
+
+    .chain-card {
+      height: 310px;
+      padding: 30px 26px;
+      border-radius: 8px;
+      position: relative;
+    }
+
+    .chain-card::before {
+      content: "";
+      position: absolute;
+      right: -28px;
+      top: 152px;
+      width: 30px;
+      height: 2px;
+      background: linear-gradient(90deg, rgba(255,255,255,0.25), transparent);
+    }
+
+    .chain-card:last-child::before { display: none; }
+
+    .chain-card .tool {
+      font-family: "Manrope", sans-serif;
+      font-size: 25px;
+      font-weight: 800;
+      color: rgba(247, 251, 255, 0.96);
+    }
+
+    .chain-card p {
+      margin-top: 24px;
+      font-size: 23px;
+      line-height: 1.45;
+      color: var(--text-secondary);
+    }
+
+    .break-mark {
+      position: absolute;
+      right: 30px;
+      bottom: 28px;
+      font-family: "Manrope", sans-serif;
+      color: var(--red);
+      font-size: 18px;
+      font-weight: 800;
+    }
+
+    /* ===========================================
+       LOOP AND PRODUCT SLIDES
+       =========================================== */
+    .flow-system {
+      position: absolute;
+      left: 128px;
+      right: 128px;
+      bottom: 110px;
+      height: 565px;
+      display: grid;
+      grid-template-columns: 420px 1fr;
+      gap: 54px;
+      z-index: 9;
+    }
+
+    .flow-hub {
+      height: 100%;
+      padding: 44px;
+      border-radius: 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .flow-hub .hub-label {
+      width: fit-content;
+      margin-bottom: 28px;
+      font-family: "Manrope", "Noto Sans SC", sans-serif;
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      color: var(--cyan);
+      text-transform: uppercase;
+    }
+
+    .flow-hub strong {
+      display: block;
+      font-size: 48px;
+      line-height: 1.12;
+      font-weight: 800;
+    }
+
+    .flow-hub span {
+      display: block;
+      margin-top: 24px;
+      font-size: 24px;
+      line-height: 1.45;
+      color: var(--text-secondary);
+    }
+
+    .flow-track {
+      position: relative;
+      display: grid;
+      gap: 18px;
+      align-content: center;
+    }
+
+    .flow-track::before {
+      content: "";
+      position: absolute;
+      left: 28px;
+      top: 72px;
+      bottom: 72px;
+      width: 2px;
+      background: linear-gradient(180deg, rgba(88,240,255,0.08), rgba(88,240,255,0.55), rgba(139,92,255,0.46), rgba(88,240,255,0.10));
+      box-shadow: 0 0 24px rgba(88,240,255,0.30);
+    }
+
+    .flow-step {
+      position: relative;
+      min-height: 72px;
+      padding: 0 28px 0 72px;
+      border-radius: 999px;
+      display: grid;
+      grid-template-columns: 150px 1fr;
+      align-items: center;
+      gap: 24px;
+      font-size: 22px;
+    }
+
+    .flow-step::before {
+      content: "";
+      position: absolute;
+      left: 20px;
+      top: 50%;
+      width: 18px;
+      height: 18px;
+      transform: translateY(-50%);
+      border-radius: 99px;
+      background: var(--cyan);
+      box-shadow: 0 0 22px rgba(88,240,255,0.68);
+    }
+
+    .flow-step strong {
+      font-size: 26px;
+      color: rgba(248,252,255,0.96);
+    }
+
+    .flow-step span {
+      color: var(--text-secondary);
+      line-height: 1.35;
+    }
+
+    .loop-wrap {
+      position: absolute;
+      inset: 300px 220px 110px 220px;
+      z-index: 9;
+    }
+
+    .loop-center {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 340px;
+      height: 340px;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+
+    .loop-center strong {
+      font-size: 40px;
+      line-height: 1.12;
+      font-weight: 800;
+    }
+
+    .loop-center span {
+      margin-top: 18px;
+      font-size: 23px;
+      color: var(--text-secondary);
+    }
+
+    .loop-item {
+      position: absolute;
+      width: 214px;
+      height: 66px;
+      padding: 0 22px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      font-size: 22px;
+      font-weight: 800;
+    }
+
+    .loop-line {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 690px;
+      height: 690px;
+      transform: translate(-50%, -50%);
+      border: 1px solid rgba(88,240,255,0.22);
+      border-radius: 50%;
+      box-shadow: 0 0 70px rgba(88, 240, 255, 0.08);
+    }
+
+    .product-frame {
+      position: absolute;
+      left: 128px;
+      right: 128px;
+      bottom: 96px;
+      height: 620px;
+      border-radius: 10px;
+      overflow: hidden;
+      z-index: 9;
+    }
+
+    .product-header {
+      height: 78px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 30px;
+      border-bottom: 1px solid rgba(255,255,255,0.10);
+      background: rgba(255,255,255,0.035);
+    }
+
+    .status-pill {
+      height: 34px;
+      border-radius: 99px;
+      padding: 0 14px;
+      display: inline-flex;
+      align-items: center;
+      font-size: 16px;
+      font-weight: 800;
+      color: #061015;
+      background: var(--green);
+    }
+
+    .product-body {
+      display: grid;
+      grid-template-columns: 340px 1fr 410px;
+      height: 542px;
+    }
+
+    .product-col {
+      padding: 26px;
+      border-right: 1px solid rgba(255,255,255,0.08);
+    }
+
+    .product-col:last-child { border-right: none; }
+
+    .task-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 20px;
+      padding: 17px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      font-size: 20px;
+      color: var(--text-secondary);
+    }
+
+    .metric-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 18px;
+    }
+
+    .metric {
+      height: 142px;
+      padding: 22px;
+      border-radius: 8px;
+      background: rgba(255,255,255,0.045);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+
+    .metric .num {
+      margin-top: 18px;
+      font-family: "Manrope", sans-serif;
+      font-size: 38px;
+      font-weight: 800;
+      color: rgba(247,251,255,0.96);
+    }
+
+    /* ===========================================
+       AI GUARDRAIL SLIDES
+       =========================================== */
+    .split-stage {
+      position: absolute;
+      left: 128px;
+      right: 128px;
+      bottom: 110px;
+      height: 610px;
+      display: grid;
+      grid-template-columns: 1fr 230px 1fr;
+      gap: 34px;
+      z-index: 9;
+    }
+
+    .side-panel {
+      padding: 38px;
+      border-radius: 8px;
+    }
+
+    .side-panel h3 {
+      font-size: 36px;
+    }
+
+    .cap-list {
+      margin-top: 30px;
+      display: grid;
+      gap: 16px;
+    }
+
+    .cap {
+      min-height: 58px;
+      display: flex;
+      align-items: center;
+      padding: 0 18px;
+      border-radius: 8px;
+      background: rgba(255,255,255,0.045);
+      border: 1px solid rgba(255,255,255,0.08);
+      font-size: 22px;
+      color: var(--text-secondary);
+    }
+
+    .gate {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 18px;
+      color: var(--cyan);
+      font-size: 20px;
+      font-weight: 800;
+      text-align: center;
+    }
+
+    .gate::before {
+      display: none;
+    }
+
+    .gate-chip {
+      position: relative;
+      z-index: 2;
+      min-height: 54px;
+      padding: 0 18px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid rgba(88,240,255,0.24);
+      background: rgba(2,3,10,0.62);
+      box-shadow: 0 0 24px rgba(88,240,255,0.10);
+      line-height: 1.2;
+    }
+
+    /* ===========================================
+       ROUTE AND VALUE SLIDES
+       =========================================== */
+    .roadmap {
+      position: absolute;
+      left: 980px;
+      right: 128px;
+      top: 250px;
+      bottom: 82px;
+      z-index: 9;
+    }
+
+    .roadmap::before {
+      content: "";
+      position: absolute;
+      left: 34px;
+      top: 120px;
+      bottom: 40px;
+      width: 3px;
+      background: linear-gradient(180deg, rgba(88,240,255,0.08), rgba(88,240,255,0.70), rgba(139,92,255,0.50), rgba(88,240,255,0.10));
+      box-shadow: 0 0 28px rgba(88,240,255,0.28);
+    }
+
+    .road-core {
+      position: absolute;
+      left: -820px;
+      top: 174px;
+      width: 600px;
+      height: 300px;
+      border-radius: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+
+    .road-core strong {
+      font-size: 50px;
+      line-height: 1.14;
+      color: rgba(248,252,255,0.96);
+    }
+
+    .road-core span {
+      margin-top: 24px;
+      font-size: 25px;
+      color: var(--text-secondary);
+    }
+
+    .road-step {
+      position: absolute;
+      left: 0 !important;
+      right: auto !important;
+      width: 720px;
+      min-height: 96px;
+      padding: 18px 26px 18px 102px;
+      border-radius: 8px;
+    }
+
+    .road-step::before {
+      content: "";
+      position: absolute;
+      left: 22px;
+      top: 50%;
+      width: 16px;
+      height: 16px;
+      transform: translateY(-50%);
+      border-radius: 999px;
+      background: var(--cyan);
+      box-shadow: 0 0 22px rgba(88,240,255,0.70);
+    }
+
+    .road-step .idx {
+      position: absolute;
+      left: 54px;
+      top: 26px;
+      font-family: "Manrope", sans-serif;
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--cyan);
+    }
+
+    .road-step h3 {
+      position: absolute;
+      left: 142px;
+      top: 17px;
+      margin-top: 0;
+      font-size: 29px;
+    }
+
+    .road-step p {
+      margin-top: 44px;
+      margin-left: 40px;
+      font-size: 22px;
+      line-height: 1.42;
+      color: var(--text-secondary);
+    }
+
+    .value-orbit {
+      position: absolute;
+      left: 50%;
+      top: 600px;
+      width: 570px;
+      height: 570px;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      border: 1px solid rgba(88, 240, 255, 0.20);
+      box-shadow: 0 0 90px rgba(88, 240, 255, 0.08);
+      z-index: 8;
+    }
+
+    .value-board {
+      position: absolute;
+      left: 128px;
+      right: 128px;
+      bottom: 238px;
+      height: 310px;
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 18px;
+      z-index: 9;
+    }
+
+    .value-lane {
+      position: relative;
+      padding: 24px 22px;
+      border-radius: 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+    }
+
+    .value-lane::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      height: 3px;
+      background: linear-gradient(90deg, var(--cyan), rgba(29,120,255,0.15));
+    }
+
+    .value-lane .idx {
+      font-family: "Manrope", sans-serif;
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--cyan);
+    }
+
+    .value-lane strong {
+      display: block;
+      margin-top: 26px;
+      font-size: 34px;
+      line-height: 1.05;
+      color: rgba(248,252,255,0.96);
+    }
+
+    .value-lane span {
+      display: block;
+      margin-top: 18px;
+      font-size: 20px;
+      line-height: 1.42;
+      color: var(--text-secondary);
+    }
+
+    .slide-07 .closing-line {
+      bottom: 44px;
+      font-size: 27px;
+    }
+
+    .value-core {
+      position: absolute;
+      left: 50%;
+      top: 600px;
+      width: 270px;
+      height: 270px;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      font-size: 38px;
+      line-height: 1.18;
+      font-weight: 800;
+      z-index: 10;
+    }
+
+    .value-item {
+      position: absolute;
+      width: 236px;
+      min-height: 92px;
+      padding: 18px 24px;
+      border-radius: 999px;
+      z-index: 11;
+    }
+
+    .value-item strong {
+      display: block;
+      font-size: 28px;
+      color: rgba(248,252,255,0.96);
+    }
+
+    .value-item span {
+      display: block;
+      margin-top: 8px;
+      font-size: 18px;
+      line-height: 1.28;
+      color: var(--text-secondary);
+    }
+
+    .layers {
+      position: absolute;
+      left: 210px;
+      right: 210px;
+      bottom: 122px;
+      height: 610px;
+      z-index: 9;
+    }
+
+    .layer {
+      position: absolute;
+      left: 50%;
+      width: 1020px;
+      min-height: 118px;
+      padding: 25px 34px;
+      transform: translateX(-50%);
+      display: grid;
+      grid-template-columns: 210px 1fr;
+      gap: 22px;
+      align-items: center;
+      border-radius: 8px;
+    }
+
+    .layer.reveal {
+      transform: translateX(-50%) translateY(30px);
+    }
+
+    .visible .layer.reveal {
+      transform: translateX(-50%);
+    }
+
+    .layer strong {
+      font-size: 32px;
+      color: rgba(248,252,255,0.96);
+    }
+
+    .layer span {
+      font-size: 24px;
+      line-height: 1.45;
+      color: var(--text-secondary);
+    }
+
+    .closing-line {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 78px;
+      text-align: center;
+      z-index: 12;
+      font-size: 30px;
+      color: rgba(235, 243, 255, 0.82);
+    }
+
+    /* ===========================================
+       AGENDA ROAD
+       =========================================== */
+    .agenda-stage {
+      position: absolute;
+      left: 148px;
+      right: 148px;
+      top: 310px;
+      height: 610px;
+      z-index: 9;
+    }
+
+    .agenda-rail {
+      position: absolute;
+      left: 120px;
+      right: 120px;
+      top: 260px;
+      height: 2px;
+      background: linear-gradient(90deg, rgba(88,240,255,0.0), rgba(88,240,255,0.55), rgba(127,158,255,0.42), rgba(255,255,255,0.0));
+      box-shadow: 0 0 36px rgba(88,240,255,0.22);
+      opacity: 0.72;
+    }
+
+    .agenda-rail::before,
+    .agenda-rail::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      transform: translateY(-50%);
+      background: var(--cyan);
+      box-shadow: 0 0 24px rgba(88,240,255,0.72);
+    }
+
+    .agenda-rail::before { left: 15%; }
+    .agenda-rail::after { right: 15%; background: rgba(127,158,255,0.94); }
+
+    .agenda-card {
+      position: absolute;
+      width: 430px;
+      min-height: 310px;
+      padding: 34px 36px 32px;
+      border-radius: 26px;
+    }
+
+    .agenda-card:nth-child(2) { left: 0; top: 88px; }
+    .agenda-card:nth-child(3) { left: 50%; top: 10px; transform: translateX(-50%); width: 500px; min-height: 390px; }
+    .agenda-card:nth-child(4) { right: 0; top: 88px; }
+
+    .agenda-card .idx {
+      font-family: "Manrope", sans-serif;
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--cyan);
+      letter-spacing: 0.08em;
+    }
+
+    .agenda-card h3 {
+      margin-top: 34px;
+      font-size: 45px;
+      line-height: 1.1;
+      font-weight: 650;
+      color: rgba(248,252,255,0.96);
+    }
+
+    .agenda-card p {
+      margin-top: 14px;
+      font-size: 22px;
+      line-height: 1.42;
+      color: var(--text-secondary);
+    }
+
+    .agenda-list {
+      display: grid;
+      gap: 11px;
+      margin-top: 28px;
+    }
+
+    .agenda-list span {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 19px;
+      line-height: 1.3;
+      color: rgba(235,243,255,0.75);
+    }
+
+    .agenda-list span::before {
+      content: "";
+      flex: 0 0 auto;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: rgba(88,240,255,0.82);
+      box-shadow: 0 0 18px rgba(88,240,255,0.42);
+    }
+
+    .agenda-caption {
+      position: absolute;
+      left: 50%;
+      bottom: 42px;
+      transform: translateX(-50%);
+      width: 1180px;
+      text-align: center;
+      font-size: 27px;
+      line-height: 1.45;
+      color: rgba(235,243,255,0.76);
+    }
+
+    /* ===========================================
+       CAPABILITY ASSET FINALE
+       =========================================== */
+    .capability-stage {
+      position: absolute;
+      left: 118px;
+      right: 118px;
+      bottom: 92px;
+      height: 720px;
+      z-index: 9;
+    }
+
+    .capability-copy {
+      position: absolute;
+      left: 50%;
+      top: 0;
+      width: 1060px;
+      transform: translateX(-50%);
+      text-align: center;
+    }
+
+    .capability-copy h2 {
+      font-size: 62px;
+      font-weight: 300;
+      letter-spacing: 0;
+    }
+
+    .capability-copy p {
+      margin: 24px auto 0;
+      width: 880px;
+      font-size: 25px;
+      line-height: 1.48;
+      color: var(--text-secondary);
+    }
+
+    .capability-hub {
+      position: absolute;
+      left: 50%;
+      top: 178px;
+      width: 1400px;
+      height: 430px;
+      transform: translateX(-50%);
+    }
+
+    .hub-core {
+      position: absolute;
+      left: 50%;
+      top: 48%;
+      width: 430px;
+      height: 150px;
+      transform: translate(-50%, -50%);
+      border-radius: 18px;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      font-size: 34px;
+      line-height: 1.25;
+      font-weight: 500;
+      color: rgba(248,252,255,0.96);
+      z-index: 3;
+    }
+
+    .hub-ring {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      border: 1px solid rgba(88,240,255,0.18);
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      box-shadow: 0 0 70px rgba(88,240,255,0.06);
+    }
+
+    .hub-ring.r1 {
+      width: 540px;
+      height: 238px;
+      border-radius: 26px;
+      opacity: 0.16;
+    }
+
+    .hub-ring.r2 {
+      width: 840px;
+      height: 320px;
+      border-radius: 32px;
+      opacity: 0.12;
+    }
+
+    .hub-ring.r3 {
+      width: 1120px;
+      height: 390px;
+      border-radius: 38px;
+      opacity: 0.08;
+    }
+
+    .asset-node {
+      position: absolute;
+      width: 330px;
+      min-height: 96px;
+      padding: 25px 28px;
+      border-radius: 18px;
+      z-index: 4;
+    }
+
+    .asset-node strong {
+      display: block;
+      font-size: 27px;
+      font-weight: 600;
+      color: rgba(248,252,255,0.96);
+    }
+
+    .asset-node span {
+      display: block;
+      margin-top: 10px;
+      font-size: 18px;
+      line-height: 1.38;
+      color: var(--text-secondary);
+    }
+
+    .asset-node::before {
+      display: none;
+    }
+
+    .capability-tagline {
+      position: absolute;
+      left: 50%;
+      bottom: 0;
+      width: 980px;
+      transform: translateX(-50%);
+      text-align: center;
+      font-size: 29px;
+      line-height: 1.45;
+      color: rgba(235,243,255,0.84);
+    }
+
+    /* ===========================================
+       FINAL LOGO SLIDE
+       =========================================== */
+    .final-stage {
+      position: absolute;
+      inset: 0;
+      z-index: 9;
+      display: grid;
+      place-items: center;
+      text-align: center;
+    }
+
+    .final-logo {
+      width: 82px;
+      height: 82px;
+      margin: 0 auto 28px;
+      filter: drop-shadow(0 0 44px rgba(88,240,255,0.28));
+    }
+
+    .final-title {
+      font-family: "Manrope", "Noto Sans SC", sans-serif;
+      font-size: 76px;
+      line-height: 1.02;
+      font-weight: 800;
+      letter-spacing: 0;
+      color: var(--text-primary);
+      text-shadow: 0 0 38px rgba(88,240,255,0.16);
+    }
+
+    .final-sentence {
+      margin-top: 24px;
+      font-size: 30px;
+      line-height: 1.35;
+      font-weight: 300;
+      color: var(--text-secondary);
+    }
+
+    /* ===========================================
+       NAVIGATION, PROGRESS AND EDITING
+       =========================================== */
+    .progress {
+      position: fixed;
+      left: 0;
+      bottom: 0;
+      height: 3px;
+      width: 100%;
+      z-index: 1000;
+      background: rgba(255,255,255,0.08);
+    }
+
+    .progress-bar {
+      height: 100%;
+      width: 10%;
+      background: linear-gradient(90deg, var(--cyan), var(--blue), var(--violet));
+      box-shadow: 0 0 18px rgba(88,240,255,0.40);
+      transition: width 0.45s var(--ease-out-expo);
+    }
+
+    .nav-hint {
+      position: fixed;
+      right: 18px;
+      bottom: 14px;
+      z-index: 1001;
+      font-family: "Manrope", sans-serif;
+      font-size: 12px;
+      color: rgba(255,255,255,0.34);
+    }
+
+    .edit-hotzone {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 80px;
+      height: 80px;
+      z-index: 10000;
+    }
+
+    .edit-toggle {
+      position: fixed;
+      top: 18px;
+      left: 18px;
+      z-index: 10001;
+      width: 42px;
+      height: 42px;
+      border: 1px solid rgba(255,255,255,0.18);
+      border-radius: 8px;
+      background: rgba(2,3,10,0.72);
+      color: rgba(247,251,255,0.84);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    .edit-toggle.show,
+    .edit-toggle.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .editing [data-editable] {
+      outline: 1px dashed rgba(88,240,255,0.42);
+      outline-offset: 5px;
+      cursor: text;
+    }
+
+    @keyframes aurora-drift {
+      from { transform: translate3d(-28px, -8px, 0) scale(1.02); }
+      to { transform: translate3d(36px, 22px, 0) scale(1.08); }
+    }
+
+    /* ===========================================
+       V1.2 VISUAL RHYTHM
+       A smaller set of stronger compositions replaces
+       the repeated card-grid language used in v1.1.
+       =========================================== */
+    .slide-editorial .aurora,
+    .slide-diagram .aurora { opacity: 0.62; }
+
+    .slide-editorial .stage-grid { opacity: 0.15; }
+    .slide-diagram .stage-grid { opacity: 0.28; }
+    .slide-editorial .ribbon-canvas { opacity: 0.34; }
+    .slide-diagram .ribbon-canvas { opacity: 0.54; }
+
+    .page-title.v2 {
+      top: 150px;
+      right: 1060px;
+    }
+
+    .page-title.v2.wide { right: 118px; }
+    .page-title.v2 h2 { font-size: 54px; }
+    .page-title.v2 .lead {
+      width: 920px;
+      margin-top: 18px;
+      font-size: 25px;
+      line-height: 1.48;
+    }
+
+    .editorial-rule {
+      height: 1px;
+      background: linear-gradient(90deg, rgba(88,240,255,0.76), rgba(88,240,255,0.08));
+      box-shadow: 0 0 18px rgba(88,240,255,0.16);
+    }
+
+    /* === AGENDA / THREE-ACT ROUTE === */
+    .agenda-route-v2 {
+      position: absolute;
+      left: 118px;
+      right: 118px;
+      top: 370px;
+      height: 520px;
+      z-index: 9;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 52px;
+    }
+
+    .agenda-route-v2::before {
+      content: "";
+      position: absolute;
+      left: 38px;
+      right: 38px;
+      top: 162px;
+      height: 2px;
+      background: linear-gradient(90deg, rgba(88,240,255,0.72), rgba(90,144,255,0.58), rgba(139,92,255,0.60));
+      box-shadow: 0 0 28px rgba(88,240,255,0.20);
+      transform: scaleX(0);
+      transform-origin: left center;
+      transition: transform 1.2s var(--ease-out-expo) 0.18s;
+    }
+
+    .visible .agenda-route-v2::before { transform: scaleX(1); }
+
+    .agenda-act {
+      position: relative;
+      padding: 0 20px;
+    }
+
+    .agenda-act + .agenda-act {
+      border-left: 1px solid rgba(255,255,255,0.09);
+      padding-left: 52px;
+    }
+
+    .agenda-act .num {
+      font-family: "Manrope", sans-serif;
+      font-size: 112px;
+      line-height: 1;
+      font-weight: 300;
+      color: rgba(247,251,255,0.13);
+    }
+
+    .agenda-act .anchor {
+      position: absolute;
+      top: 153px;
+      left: 20px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #02030a;
+      border: 3px solid var(--cyan);
+      box-shadow: 0 0 26px rgba(88,240,255,0.62);
+    }
+
+    .agenda-act + .agenda-act .anchor { left: 52px; }
+    .agenda-act:nth-child(3) .anchor { border-color: #9d7aff; }
+
+    .agenda-act h3 {
+      margin-top: 76px;
+      font-size: 41px;
+      font-weight: 650;
+    }
+
+    .agenda-act p {
+      margin-top: 18px;
+      max-width: 410px;
+      font-size: 23px;
+      line-height: 1.48;
+      color: var(--text-secondary);
+    }
+
+    .agenda-act .scope {
+      margin-top: 30px;
+      font-size: 17px;
+      color: rgba(88,240,255,0.76);
+      letter-spacing: 0.06em;
+    }
+
+    /* === POLICY / EDITORIAL LEDGER === */
+    .policy-ledger {
+      position: absolute;
+      left: 118px;
+      right: 118px;
+      top: 352px;
+      z-index: 9;
+    }
+
+    .policy-row-v2 {
+      min-height: 178px;
+      display: grid;
+      grid-template-columns: 220px 650px 1fr;
+      align-items: center;
+      gap: 42px;
+      border-top: 1px solid rgba(255,255,255,0.13);
+    }
+
+    .policy-row-v2:last-child { border-bottom: 1px solid rgba(255,255,255,0.13); }
+
+    .policy-row-v2 .date {
+      font-family: "Manrope", sans-serif;
+      font-size: 44px;
+      font-weight: 300;
+      color: var(--cyan);
+    }
+
+    .policy-row-v2 .file {
+      font-size: 33px;
+      line-height: 1.42;
+      font-weight: 700;
+      color: rgba(248,252,255,0.96);
+    }
+
+    .policy-row-v2 .excerpt {
+      padding-left: 36px;
+      border-left: 1px solid rgba(88,240,255,0.20);
+      font-size: 24px;
+      line-height: 1.55;
+      color: rgba(235,243,255,0.70);
+    }
+
+    .policy-conclusion-v2 {
+      position: absolute;
+      left: 118px;
+      right: 118px;
+      bottom: 74px;
+      z-index: 10;
+      display: grid;
+      grid-template-columns: 220px 1fr;
+      gap: 42px;
+      align-items: center;
+      color: rgba(247,251,255,0.92);
+    }
+
+    .policy-conclusion-v2 span:first-child {
+      font-size: 17px;
+      font-weight: 800;
+      color: var(--cyan);
+      letter-spacing: 0.12em;
+    }
+
+    .policy-conclusion-v2 strong {
+      font-size: 25px;
+      font-weight: 500;
+    }
+
+    /* === WHY MONITOR / DECISION FRAMEWORK === */
+    .risk-field-v2 {
+      position: absolute;
+      left: 118px;
+      right: 118px;
+      top: 390px;
+      height: 548px;
+      z-index: 9;
+      display: grid;
+      grid-template-columns: 560px 1fr;
+      gap: 92px;
+    }
+
+    .risk-context-v3 {
+      position: relative;
+      height: 410px;
+      padding: 38px 42px 34px;
+      border-left: 2px solid rgba(88,240,255,0.72);
+      background: linear-gradient(90deg, rgba(88,240,255,0.08), rgba(88,240,255,0.01) 72%, transparent);
+    }
+
+    .risk-context-v3 .eyebrow {
+      font-family: "Manrope", sans-serif;
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--cyan);
+      letter-spacing: 0.12em;
+    }
+
+    .risk-context-v3 .core {
+      margin-top: 24px;
+      max-width: 430px;
+      font-size: 44px;
+      line-height: 1.18;
+      font-weight: 720;
+      color: rgba(248,252,255,0.97);
+    }
+
+    .risk-uses-v3 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      margin-top: 48px;
+      border-top: 1px solid rgba(255,255,255,0.14);
+      border-left: 1px solid rgba(255,255,255,0.14);
+    }
+
+    .risk-uses-v3 span {
+      padding: 18px 16px;
+      border-right: 1px solid rgba(255,255,255,0.14);
+      border-bottom: 1px solid rgba(255,255,255,0.14);
+      font-size: 20px;
+      color: rgba(235,243,255,0.76);
+    }
+
+    .risk-questions-v3 {
+      height: 410px;
+      border-top: 1px solid rgba(255,255,255,0.17);
+    }
+
+    .risk-check-v2 {
+      min-height: 136px;
+      display: grid;
+      grid-template-columns: 88px 240px 1fr;
+      align-items: center;
+      gap: 24px;
+      border-bottom: 1px solid rgba(255,255,255,0.17);
+    }
+
+    .risk-check-v2 .idx {
+      font-family: "Manrope", sans-serif;
+      font-size: 17px;
+      color: rgba(88,240,255,0.72);
+      font-weight: 800;
+    }
+
+    .risk-check-v2 strong {
+      display: block;
+      font-size: 34px;
+    }
+
+    .risk-check-v2 p {
+      font-size: 22px;
+      line-height: 1.45;
+      color: var(--text-secondary);
+    }
+
+    .risk-message-v2 {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      padding: 24px 0 0 652px;
+      border-top: 1px solid rgba(255,255,255,0.14);
+      font-size: 24px;
+      line-height: 1.45;
+      color: rgba(235,243,255,0.82);
+    }
+
+    /* === CURRENT STATE / BROKEN HANDOFF CHAIN === */
+    .manual-chain-v2 {
+      position: absolute;
+      left: 138px;
+      right: 138px;
+      top: 405px;
+      height: 500px;
+      z-index: 9;
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 34px;
+    }
+
+    .manual-step-v2 {
+      position: relative;
+      min-width: 0;
+    }
+
+    .manual-step-v2::before {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 204px;
+      width: 22px;
+      height: 22px;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      background: #02030a;
+      border: 3px solid rgba(88,240,255,0.86);
+      box-shadow: 0 0 25px rgba(88,240,255,0.38);
+      z-index: 2;
+    }
+
+    .manual-step-v2::after {
+      content: "";
+      position: absolute;
+      left: calc(50% + 12px);
+      top: 203px;
+      width: calc(100% + 34px - 24px);
+      height: 2px;
+      background: linear-gradient(90deg, rgba(88,240,255,0.52), rgba(255,107,132,0.18) 47%, transparent 48%, transparent 58%, rgba(255,107,132,0.18) 59%, rgba(88,240,255,0.32));
+    }
+
+    .manual-step-v2:last-child::after { display: none; }
+
+    .manual-copy-v2 {
+      position: absolute;
+      left: 12px;
+      right: 12px;
+    }
+
+    .manual-step-v2:nth-child(odd) .manual-copy-v2 { top: 0; }
+    .manual-step-v2:nth-child(even) .manual-copy-v2 { top: 258px; }
+
+    .manual-copy-v2 .idx {
+      font-family: "Manrope", sans-serif;
+      font-size: 16px;
+      color: rgba(88,240,255,0.72);
+      font-weight: 800;
+    }
+
+    .manual-copy-v2 strong {
+      display: block;
+      margin-top: 12px;
+      font-size: 29px;
+    }
+
+    .manual-copy-v2 p {
+      margin-top: 12px;
+      font-size: 20px;
+      line-height: 1.45;
+      color: var(--text-secondary);
+    }
+
+    .handoff-v2 {
+      position: absolute;
+      right: -52px;
+      top: 175px;
+      z-index: 3;
+      height: 28px;
+      padding: 0 11px;
+      display: flex;
+      align-items: center;
+      border: 1px solid rgba(255,107,132,0.30);
+      border-radius: 99px;
+      background: rgba(22,4,10,0.78);
+      font-size: 13px;
+      font-weight: 700;
+      color: rgba(255,151,168,0.90);
+    }
+
+    .manual-step-v2:last-child .handoff-v2 { display: none; }
+
+    /* === FUTURE STATE / FIGMA-LIKE FLOW CANVAS === */
+    .closed-loop-v2 {
+      position: absolute;
+      left: 118px;
+      right: 118px;
+      top: 365px;
+      height: 610px;
+      z-index: 9;
+      border: 1px solid rgba(210,235,255,0.14);
+      border-radius: 8px;
+      background-color: rgba(5,8,18,0.54);
+      background-image: radial-gradient(circle, rgba(210,235,255,0.12) 1.2px, transparent 1.3px);
+      background-size: 24px 24px;
+      box-shadow: 0 30px 100px rgba(0,0,0,0.28), inset 0 1px 0 rgba(255,255,255,0.045);
+      overflow: hidden;
+    }
+
+    .flow-toolbar-v3 {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      height: 70px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 26px;
+      border-bottom: 1px solid rgba(255,255,255,0.09);
+      background: rgba(7,11,22,0.82);
+    }
+
+    .flow-toolbar-v3 strong { font-size: 19px; }
+    .flow-toolbar-v3 span { font-size: 15px; color: var(--text-muted); }
+
+    .flow-lanes-v3 {
+      position: absolute;
+      left: 280px;
+      right: 28px;
+      top: 94px;
+      display: grid;
+      grid-template-columns: 1.75fr 0.72fr 0.72fr;
+      gap: 44px;
+    }
+
+    .flow-lane-v3 {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: "Manrope", sans-serif;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.10em;
+      color: rgba(235,243,255,0.52);
+    }
+
+    .flow-lane-v3::before {
+      content: "";
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--cyan);
+      box-shadow: 0 0 12px rgba(88,240,255,0.55);
+    }
+
+    .flow-lane-v3.ai::before { background: #a78bfa; box-shadow: 0 0 12px rgba(167,139,250,0.55); }
+    .flow-lane-v3.human::before { background: var(--green); box-shadow: 0 0 12px rgba(118,255,215,0.55); }
+
+    .flow-connectors-v3 {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    .flow-connectors-v3 path {
+      fill: none;
+      stroke: rgba(161,194,223,0.46);
+      stroke-width: 2;
+      stroke-linejoin: round;
+      stroke-dasharray: 1400;
+      stroke-dashoffset: 1400;
+      transition: stroke-dashoffset 1.4s var(--ease-out-expo) 0.18s;
+    }
+
+    .visible .flow-connectors-v3 path { stroke-dashoffset: 0; }
+    .flow-connectors-v3 .ai-line { stroke: rgba(167,139,250,0.68); }
+    .flow-connectors-v3 .human-line { stroke: rgba(118,255,215,0.64); }
+    .flow-connectors-v3 .loop-line-v3 { stroke: rgba(88,240,255,0.34); stroke-dasharray: 8 10; }
+
+    .flow-node-v3 {
+      position: absolute;
+      width: 230px;
+      min-height: 126px;
+      padding: 20px 20px 18px;
+      border: 1px solid rgba(210,235,255,0.19);
+      border-radius: 8px;
+      background: rgba(15,21,36,0.94);
+      box-shadow: 0 18px 44px rgba(0,0,0,0.27), inset 0 1px 0 rgba(255,255,255,0.05);
+    }
+
+    .flow-node-v3.wide { width: 290px; }
+    .flow-node-v3.ai { border-color: rgba(167,139,250,0.48); background: rgba(29,23,53,0.95); }
+    .flow-node-v3.human { border-color: rgba(118,255,215,0.42); background: rgba(12,38,39,0.94); }
+
+    .flow-node-v3 .node-tag {
+      font-family: "Manrope", sans-serif;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.10em;
+      color: rgba(88,240,255,0.72);
+    }
+
+    .flow-node-v3.ai .node-tag { color: rgba(190,169,255,0.90); }
+    .flow-node-v3.human .node-tag { color: rgba(146,255,221,0.88); }
+
+    .flow-node-v3 strong {
+      display: block;
+      margin-top: 12px;
+      font-size: 24px;
+    }
+
+    .flow-node-v3 p {
+      margin-top: 8px;
+      font-size: 16px;
+      line-height: 1.35;
+      color: var(--text-muted);
+    }
+
+    .flow-port-v3 {
+      position: absolute;
+      top: 50%;
+      width: 10px;
+      height: 10px;
+      margin-top: -5px;
+      border: 2px solid rgba(214,233,250,0.80);
+      border-radius: 50%;
+      background: #0b1020;
+    }
+
+    .flow-port-v3.in { left: -6px; }
+    .flow-port-v3.out { right: -6px; }
+
+    .flow-node-v3.task { left: 30px; top: 180px; }
+    .flow-node-v3.data { left: 330px; top: 180px; }
+    .flow-node-v3.rule { left: 640px; top: 180px; }
+    .flow-node-v3.analysis { left: 1010px; top: 180px; }
+    .flow-node-v3.review { left: 1360px; top: 180px; }
+    .flow-node-v3.report { left: 1010px; top: 400px; }
+    .flow-node-v3.archive { left: 1360px; top: 400px; }
+
+    .flow-loop-label-v3 {
+      position: absolute;
+      left: 50px;
+      bottom: 20px;
+      font-size: 14px;
+      color: rgba(88,240,255,0.58);
+      letter-spacing: 0.08em;
+    }
+
+    /* === SYSTEM ARCHITECTURE === */
+    .architecture-stage-v2 {
+      position: absolute;
+      left: 108px;
+      right: 108px;
+      top: 350px;
+      height: 630px;
+      z-index: 9;
+    }
+
+    .architecture-frame-v2 {
+      position: absolute;
+      inset: 0;
+      border: 1px solid rgba(210,235,255,0.16);
+      border-radius: 10px;
+      background: rgba(255,255,255,0.025);
+      box-shadow: 0 28px 90px rgba(0,0,0,0.30), inset 0 1px 0 rgba(255,255,255,0.07);
+      overflow: hidden;
+    }
+
+    .arch-grid-v2 {
+      height: 510px;
+      display: grid;
+      grid-template-columns: 0.95fr 1.08fr 1.30fr 1.05fr;
+    }
+
+    .arch-column-v2 {
+      position: relative;
+      padding: 36px 34px 28px;
+      border-right: 1px solid rgba(255,255,255,0.09);
+    }
+
+    .arch-column-v2:last-child { border-right: 0; }
+    .arch-column-v2.core {
+      background: linear-gradient(180deg, rgba(88,240,255,0.075), rgba(29,120,255,0.025));
+    }
+
+    .arch-column-v2:not(:last-child)::after {
+      content: "";
+      position: absolute;
+      right: -8px;
+      top: 87px;
+      width: 14px;
+      height: 14px;
+      border-top: 2px solid rgba(88,240,255,0.58);
+      border-right: 2px solid rgba(88,240,255,0.58);
+      transform: rotate(45deg);
+      z-index: 2;
+    }
+
+    .arch-column-v2 .layer-id {
+      font-family: "Manrope", sans-serif;
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      color: rgba(88,240,255,0.70);
+    }
+
+    .arch-column-v2 h3 {
+      margin-top: 16px;
+      font-size: 30px;
+    }
+
+    .arch-list-v2 {
+      margin-top: 32px;
+      display: grid;
+    }
+
+    .arch-list-v2 span {
+      min-height: 64px;
+      display: flex;
+      align-items: center;
+      border-top: 1px solid rgba(255,255,255,0.09);
+      font-size: 21px;
+      color: var(--text-secondary);
+    }
+
+    .arch-list-v2 span::before {
+      content: "";
+      width: 7px;
+      height: 7px;
+      margin-right: 14px;
+      border-radius: 50%;
+      background: rgba(88,240,255,0.76);
+      box-shadow: 0 0 14px rgba(88,240,255,0.30);
+    }
+
+    .architecture-foundation-v2 {
+      height: 120px;
+      display: grid;
+      grid-template-columns: 220px repeat(4, 1fr);
+      align-items: center;
+      gap: 0;
+      border-top: 1px solid rgba(88,240,255,0.20);
+      background: linear-gradient(90deg, rgba(88,240,255,0.055), rgba(139,92,255,0.035));
+    }
+
+    .architecture-foundation-v2 strong {
+      padding-left: 34px;
+      font-size: 21px;
+      color: var(--cyan);
+    }
+
+    .architecture-foundation-v2 span {
+      text-align: center;
+      font-size: 19px;
+      color: rgba(235,243,255,0.72);
+    }
+
+    /* === PRODUCT PROTOTYPE === */
+    .prototype-v2 {
+      position: absolute;
+      left: 104px;
+      right: 104px;
+      top: 360px;
+      height: 654px;
+      z-index: 9;
+      border: 1px solid rgba(210,235,255,0.18);
+      border-radius: 10px;
+      background: rgba(5,8,18,0.86);
+      box-shadow: 0 32px 110px rgba(0,0,0,0.38), inset 0 1px 0 rgba(255,255,255,0.08);
+      overflow: hidden;
+    }
+
+    .prototype-bar-v2 {
+      height: 74px;
+      padding: 0 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(255,255,255,0.09);
+      background: rgba(255,255,255,0.035);
+    }
+
+    .prototype-title-v2 {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      font-size: 21px;
+      font-weight: 700;
+    }
+
+    .prototype-title-v2::before {
+      content: "";
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 18px rgba(118,255,215,0.66);
+    }
+
+    .prototype-status-v2 {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      font-size: 16px;
+      color: var(--text-muted);
+    }
+
+    .prototype-status-v2 strong {
+      padding: 8px 13px;
+      border-radius: 99px;
+      background: rgba(255,211,106,0.12);
+      color: rgba(255,221,139,0.92);
+      font-size: 15px;
+    }
+
+    .prototype-body-v2 {
+      height: 580px;
+      display: grid;
+      grid-template-columns: 310px 1fr 390px;
+    }
+
+    .proto-side-v2,
+    .proto-main-v2,
+    .proto-ai-v2 { padding: 28px; }
+
+    .proto-side-v2,
+    .proto-main-v2 { border-right: 1px solid rgba(255,255,255,0.075); }
+
+    .proto-label-v2 {
+      font-family: "Manrope", "Noto Sans SC", sans-serif;
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.10em;
+      color: rgba(88,240,255,0.66);
+    }
+
+    .proto-meta-v2 { margin-top: 18px; }
+    .proto-meta-row-v2 {
+      min-height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-top: 1px solid rgba(255,255,255,0.08);
+      font-size: 18px;
+      color: var(--text-muted);
+    }
+
+    .proto-meta-row-v2 strong {
+      color: rgba(247,251,255,0.88);
+      font-size: 18px;
+    }
+
+    .proto-metrics-v2 {
+      margin-top: 20px;
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 10px;
+    }
+
+    .proto-metric-v2 {
+      min-height: 108px;
+      padding: 15px 14px;
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 7px;
+      background: rgba(255,255,255,0.032);
+    }
+
+    .proto-metric-v2 span { font-size: 14px; color: var(--text-muted); }
+    .proto-metric-v2 strong {
+      display: block;
+      margin-top: 12px;
+      font-family: "Manrope", sans-serif;
+      font-size: 24px;
+    }
+
+    .proto-trend-v2 {
+      position: relative;
+      height: 330px;
+      margin-top: 18px;
+      border-top: 1px solid rgba(255,255,255,0.08);
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      background-image: linear-gradient(rgba(255,255,255,0.035) 1px, transparent 1px);
+      background-size: 100% 66px;
+    }
+
+    .proto-trend-v2 svg {
+      position: absolute;
+      left: 24px;
+      right: 24px;
+      bottom: 22px;
+      width: calc(100% - 48px);
+      height: 260px;
+      overflow: visible;
+    }
+
+    .trend-line-v2 {
+      fill: none;
+      stroke: url(#trendGradient);
+      stroke-width: 4;
+      stroke-linecap: round;
+      stroke-dasharray: 1200;
+      stroke-dashoffset: 1200;
+      transition: stroke-dashoffset 1.5s var(--ease-out-expo) 0.55s;
+    }
+
+    .visible .trend-line-v2 { stroke-dashoffset: 0; }
+
+    .proto-ai-v2 h3 { margin-top: 18px; font-size: 31px; }
+    .proto-ai-v2 > p {
+      margin-top: 14px;
+      font-size: 18px;
+      line-height: 1.45;
+      color: var(--text-muted);
+    }
+
+    .ai-finding-v2 {
+      margin-top: 22px;
+      padding: 20px 0;
+      border-top: 1px solid rgba(255,255,255,0.09);
+    }
+
+    .ai-finding-v2 strong { font-size: 20px; }
+    .ai-finding-v2 p {
+      margin-top: 9px;
+      font-size: 17px;
+      line-height: 1.46;
+      color: var(--text-secondary);
+    }
+
+    .ai-review-v2 {
+      margin-top: 18px;
+      height: 46px;
+      border: 1px solid rgba(88,240,255,0.24);
+      border-radius: 7px;
+      display: grid;
+      place-items: center;
+      font-size: 16px;
+      font-weight: 700;
+      color: rgba(88,240,255,0.88);
+      background: rgba(88,240,255,0.045);
+    }
+
+    /* === CONTROLLED AI / DECISION PIPELINE === */
+    .ai-pipeline-v2 {
+      position: absolute;
+      left: 118px;
+      right: 118px;
+      top: 405px;
+      height: 500px;
+      z-index: 9;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 48px;
+    }
+
+    .ai-stage-v2 {
+      position: relative;
+      padding-top: 96px;
+    }
+
+    .ai-stage-v2::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 28px;
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      border: 2px solid rgba(88,240,255,0.74);
+      box-shadow: 0 0 24px rgba(88,240,255,0.18);
+      background: #02030a;
+    }
+
+    .ai-stage-v2::after {
+      content: "";
+      position: absolute;
+      left: 62px;
+      right: -48px;
+      top: 51px;
+      height: 2px;
+      background: linear-gradient(90deg, rgba(88,240,255,0.58), rgba(139,92,255,0.30));
+      transform: scaleX(0);
+      transform-origin: left center;
+      transition: transform 0.75s var(--ease-out-expo) 0.45s;
+    }
+
+    .visible .ai-stage-v2::after { transform: scaleX(1); }
+    .ai-stage-v2:last-child::after { display: none; }
+    .ai-stage-v2:nth-child(3)::before { border-color: rgba(157,122,255,0.88); }
+    .ai-stage-v2:nth-child(4)::before { border-color: rgba(118,255,215,0.86); }
+
+    .ai-stage-v2 .idx {
+      font-family: "Manrope", sans-serif;
+      font-size: 15px;
+      color: rgba(88,240,255,0.70);
+      font-weight: 800;
+    }
+
+    .ai-stage-v2 h3 { margin-top: 14px; font-size: 30px; }
+    .ai-stage-v2 p {
+      margin-top: 14px;
+      max-width: 330px;
+      font-size: 20px;
+      line-height: 1.48;
+      color: var(--text-secondary);
+    }
+
+    .ai-stage-v2 .role {
+      display: inline-block;
+      margin-top: 24px;
+      padding-top: 14px;
+      border-top: 1px solid rgba(255,255,255,0.11);
+      font-size: 16px;
+      color: var(--text-muted);
+    }
+
+    .ai-guardrail-v2 {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 16px;
+      height: 82px;
+      display: grid;
+      grid-template-columns: 260px repeat(3, 1fr);
+      align-items: center;
+      border-top: 1px solid rgba(88,240,255,0.18);
+      border-bottom: 1px solid rgba(88,240,255,0.12);
+      background: rgba(88,240,255,0.025);
+    }
+
+    .ai-guardrail-v2 strong {
+      padding-left: 24px;
+      color: var(--cyan);
+      font-size: 18px;
+    }
+
+    .ai-guardrail-v2 span {
+      text-align: center;
+      font-size: 18px;
+      color: rgba(235,243,255,0.76);
+    }
+
+    .ai-boundary-v2 {
+      position: absolute;
+      left: 118px;
+      right: 118px;
+      bottom: 42px;
+      z-index: 10;
+      text-align: center;
+      font-size: 20px;
+      color: rgba(235,243,255,0.66);
+    }
+
+    /* === MODEL COVERAGE / SIGNAL-INSPIRED LEDGER === */
+    .coverage-stage-v2 {
+      position: absolute;
+      left: 118px;
+      right: 118px;
+      top: 390px;
+      height: 550px;
+      z-index: 9;
+    }
+
+    .coverage-dual-v4 {
+      height: 188px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      border-top: 1px solid rgba(210,235,255,0.18);
+      border-bottom: 1px solid rgba(210,235,255,0.18);
+    }
+
+    .coverage-side-v4 {
+      display: grid;
+      grid-template-rows: 62px 52px 1fr;
+      align-content: center;
+      padding: 20px 38px 18px 0;
+    }
+
+    .coverage-side-v4.right {
+      padding: 20px 0 18px 38px;
+      border-left: 1px solid rgba(210,235,255,0.18);
+      text-align: right;
+    }
+
+    .coverage-side-v4 .super {
+      font-family: "Manrope", sans-serif;
+      font-size: 62px;
+      line-height: 1;
+      font-weight: 300;
+      color: rgba(247,251,255,0.16);
+    }
+
+    .coverage-side-v4 h3 {
+      align-self: center;
+      font-size: 36px;
+      line-height: 1.2;
+      font-weight: 720;
+    }
+
+    .coverage-side-v4 p {
+      align-self: end;
+      font-size: 19px;
+      line-height: 1.45;
+      color: var(--text-secondary);
+    }
+
+    .capability-caption-v4 {
+      height: 62px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      padding-bottom: 14px;
+      font-family: "Manrope", "Noto Sans SC", sans-serif;
+      font-size: 15px;
+      font-weight: 700;
+      color: rgba(88,240,255,0.72);
+      letter-spacing: 0.10em;
+    }
+
+    .capability-caption-v4 span:last-child {
+      color: rgba(235,243,255,0.38);
+    }
+
+    .capability-ledger-v4 {
+      height: 142px;
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      border-top: 1px solid rgba(210,235,255,0.18);
+      border-bottom: 1px solid rgba(210,235,255,0.18);
+    }
+
+    .capability-cell-v4 {
+      position: relative;
+      padding: 24px 26px 20px;
+      border-right: 1px solid rgba(210,235,255,0.14);
+    }
+
+    .capability-cell-v4:last-child { border-right: 0; }
+
+    .capability-cell-v4.ai::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: -1px;
+      height: 2px;
+      background: var(--cyan);
+      box-shadow: 0 0 18px rgba(88,240,255,0.32);
+    }
+
+    .capability-cell-v4 .idx {
+      font-family: "Manrope", sans-serif;
+      font-size: 15px;
+      font-weight: 700;
+      color: rgba(88,240,255,0.70);
+      letter-spacing: 0.10em;
+    }
+
+    .capability-cell-v4 strong {
+      display: block;
+      margin-top: 30px;
+      font-size: 26px;
+      font-weight: 650;
+      color: rgba(247,251,255,0.90);
+    }
+
+    .coverage-scope-v4 {
+      height: 92px;
+      margin-top: 28px;
+      display: grid;
+      grid-template-columns: 250px repeat(3, 1fr);
+      border-top: 1px solid rgba(210,235,255,0.18);
+      border-bottom: 1px solid rgba(210,235,255,0.18);
+    }
+
+    .coverage-scope-label-v4 {
+      display: grid;
+      align-content: center;
+      gap: 8px;
+      font-family: "Manrope", "Noto Sans SC", sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      color: rgba(88,240,255,0.72);
+      letter-spacing: 0.10em;
+    }
+
+    .coverage-scope-label-v4 span:last-child {
+      color: rgba(235,243,255,0.36);
+    }
+
+    .coverage-model-v4 {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 30px;
+      border-left: 1px solid rgba(210,235,255,0.14);
+      font-size: 20px;
+      color: rgba(235,243,255,0.72);
+    }
+
+    .coverage-model-v4 b {
+      font-family: "Manrope", sans-serif;
+      font-size: 34px;
+      font-weight: 500;
+      color: rgba(88,240,255,0.90);
+    }
+
+    /* === VALUE / EQUATION AND EVIDENCE === */
+    .value-equation-v2 {
+      position: absolute;
+      left: 118px;
+      right: 118px;
+      top: 395px;
+      z-index: 9;
+      display: grid;
+      grid-template-columns: 1fr 90px 1.25fr 100px 1.45fr;
+      align-items: center;
+      text-align: center;
+    }
+
+    .value-equation-v2 .term {
+      font-size: 63px;
+      line-height: 1.08;
+      font-weight: 750;
+    }
+
+    .value-equation-v2 .term.result {
+      color: var(--cyan);
+      text-shadow: 0 0 32px rgba(88,240,255,0.16);
+    }
+
+    .value-equation-v2 .op {
+      font-family: "Manrope", sans-serif;
+      font-size: 48px;
+      font-weight: 300;
+      color: rgba(235,243,255,0.36);
+    }
+
+    .value-evidence-v2 {
+      position: absolute;
+      left: 118px;
+      right: 118px;
+      top: 650px;
+      z-index: 9;
+      border-top: 1px solid rgba(255,255,255,0.14);
+      border-bottom: 1px solid rgba(255,255,255,0.14);
+    }
+
+    .value-row-v2 {
+      min-height: 132px;
+      display: grid;
+      grid-template-columns: 190px repeat(3, 1fr);
+      align-items: center;
+    }
+
+    .value-row-v2 + .value-row-v2 { border-top: 1px solid rgba(255,255,255,0.09); }
+    .value-row-v2 .kind {
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--cyan);
+      letter-spacing: 0.10em;
+    }
+
+    .value-proof-v2 {
+      padding: 0 34px;
+      border-left: 1px solid rgba(255,255,255,0.09);
+    }
+
+    .value-proof-v2 strong { font-size: 28px; }
+    .value-proof-v2 span {
+      display: block;
+      margin-top: 8px;
+      font-size: 17px;
+      line-height: 1.4;
+      color: var(--text-muted);
+    }
+
+    .value-row-v2:first-child .value-proof-v2:last-child { grid-column: span 2; }
+
+    @keyframes signal-pulse {
+      0%, 100% { opacity: 0.55; transform: scale(0.92); }
+      50% { opacity: 1; transform: scale(1.08); }
+    }
+  </style>
+</head>
+<body>
+  <div class="deck-viewport">
+    <main class="deck-stage" id="deckStage">
+      <section class="slide active visible" data-theme="hero">
+        <div class="aurora"></div>
+        <canvas class="ribbon-canvas" width="1920" height="1080" aria-hidden="true"></canvas>
+        <div class="stage-grid"></div>
+        <div class="horizon"></div>
+        <div class="topbar reveal d1">
+          <div class="mini-brand">
+            <svg class="brand-logo" viewBox="0 0 64 64" aria-hidden="true"><rect class="logo-shell" x="8" y="8" width="48" height="48" rx="15"/><path class="logo-orbit" d="M18 42C25 53 42 53 50 38"/><path class="logo-rail" d="M23 19V45"/><path class="logo-rail" d="M41 19V45"/><path class="logo-bridge" d="M23 32H41"/><circle class="logo-dot" cx="49" cy="25" r="3.2"/></svg>
+            <span data-editable>内评智控Harness</span>
+          </div>
+          <span>Pitch Deck</span>
+        </div>
+        <div class="title-hero">
+          <svg class="hero-logo reveal-scale d1" viewBox="0 0 64 64" aria-label="内评智控Harness logo"><rect class="logo-shell" x="8" y="8" width="48" height="48" rx="15"/><path class="logo-orbit" d="M18 42C25 53 42 53 50 38"/><path class="logo-rail" d="M23 19V45"/><path class="logo-rail" d="M41 19V45"/><path class="logo-bridge" d="M23 32H41"/><circle class="logo-dot" cx="49" cy="25" r="3.2"/></svg>
+          <div class="kicker reveal d2" data-editable>AI Risk Governance</div>
+          <h1 class="reveal d3" data-editable>内评智控Harness</h1>
+          <div class="subtitle reveal d4" data-editable>让模型监控更快、更准、更可追溯</div>
+        </div>
+        <div class="grain"></div>
+      </section>
+
+      <section class="slide slide-diagram">
+        <div class="aurora"></div><canvas class="ribbon-canvas" width="1920" height="1080"></canvas><div class="stage-grid"></div>
+        <div class="topbar"><div class="mini-brand"><svg class="brand-logo" viewBox="0 0 64 64"><rect class="logo-shell" x="8" y="8" width="48" height="48" rx="15"/><path class="logo-orbit" d="M18 42C25 53 42 53 50 38"/><path class="logo-rail" d="M23 19V45"/><path class="logo-rail" d="M41 19V45"/><path class="logo-bridge" d="M23 32H41"/><circle class="logo-dot" cx="49" cy="25" r="3.2"/></svg><span>内评智控Harness</span></div><span>02 / 12</span></div>
+        <div class="page-title v2 wide">
+          <div class="section-kicker reveal d1">路演提纲</div>
+          <h2 class="reveal d2" data-editable>从政策牵引到治理升级</h2>
+        </div>
+        <div class="agenda-route-v2">
+          <div class="agenda-act reveal d2">
+            <div class="num">01</div><div class="anchor"></div>
+            <h3 data-editable>项目背景</h3>
+            <p data-editable>AI+金融进入规范落地期，金融机构需要探索风险可控、责任清晰的人工智能应用场景。</p>
+            <div class="scope">政策牵引</div>
+          </div>
+          <div class="agenda-act reveal d3">
+            <div class="num">02</div><div class="anchor"></div>
+            <h3 data-editable>项目方案</h3>
+            <p data-editable>通过程序计算、AI 分析和人工决策协同，将人工串联的监控工作重构为线上闭环。</p>
+            <div class="scope">流程重构</div>
+          </div>
+          <div class="agenda-act reveal d4">
+            <div class="num">03</div><div class="anchor"></div>
+            <h3 data-editable>项目价值</h3>
+            <p data-editable>提升模型监控效率和分析质量，形成可信、可审计、可复用的智能模型治理能力。</p>
+            <div class="scope">治理升级</div>
+          </div>
+        </div>
+        <div class="grain"></div>
+      </section>
+
+      <section class="slide slide-editorial">
+        <div class="aurora"></div><canvas class="ribbon-canvas" width="1920" height="1080"></canvas><div class="stage-grid"></div>
+        <div class="topbar"><div class="mini-brand"><svg class="brand-logo" viewBox="0 0 64 64"><rect class="logo-shell" x="8" y="8" width="48" height="48" rx="15"/><path class="logo-orbit" d="M18 42C25 53 42 53 50 38"/><path class="logo-rail" d="M23 19V45"/><path class="logo-rail" d="M41 19V45"/><path class="logo-bridge" d="M23 32H41"/><circle class="logo-dot" cx="49" cy="25" r="3.2"/></svg><span>内评智控Harness</span></div><span>03 / 12</span></div>
+        <div class="page-title v2 wide">
+          <div class="section-kicker reveal d1">项目背景</div>
+          <h2 class="reveal d2" data-editable>AI+金融进入规范落地期</h2>
+          <p class="lead reveal d3" data-editable>政策导向正在从“鼓励探索”走向“业务应用 + 风险可控 + 能力配套”。</p>
+        </div>
+        <div class="policy-ledger">
+          <div class="policy-row-v2 reveal d2"><div class="date">2025.08</div><div class="file" data-editable>《国务院关于深入实施“人工智能+”行动的意见》</div><div class="excerpt" data-editable>“在软件、信息、金融、商务、法律、交通、物流、商贸等领域，推动新一代智能终端、智能体等广泛应用。”</div></div>
+          <div class="policy-row-v2 reveal d3"><div class="date">2026.03</div><div class="file" data-editable>“十五五”规划</div><div class="excerpt" data-editable>将数字金融列为金融强国重点任务。</div></div>
+          <div class="policy-row-v2 reveal d4"><div class="date">2026.06</div><div class="file" data-editable>《关于银行业保险业人工智能安全开发应用的指导意见》</div><div class="excerpt" data-editable>“支持金融机构在风险可控的前提下，推进生成式人工智能技术的业务应用和配套能力体系建设。”</div></div>
+        </div>
+        <div class="policy-conclusion-v2 reveal d5"><span>POLICY SIGNAL</span><strong data-editable>共同指向：支持人工智能在金融业务中安全、稳妥、可治理地落地</strong></div>
+        <div class="grain"></div>
+      </section>
+
+      <section class="slide slide-diagram">
+        <div class="aurora"></div><canvas class="ribbon-canvas" width="1920" height="1080"></canvas><div class="stage-grid"></div>
+        <div class="topbar"><div class="mini-brand"><svg class="brand-logo" viewBox="0 0 64 64"><rect class="logo-shell" x="8" y="8" width="48" height="48" rx="15"/><path class="logo-orbit" d="M18 42C25 53 42 53 50 38"/><path class="logo-rail" d="M23 19V45"/><path class="logo-rail" d="M41 19V45"/><path class="logo-bridge" d="M23 32H41"/><circle class="logo-dot" cx="49" cy="25" r="3.2"/></svg><span>内评智控Harness</span></div><span>04 / 12</span></div>
+        <div class="page-title v2 wide">
+          <div class="section-kicker reveal d1">项目背景 - 为什么要监控</div>
+          <h2 class="reveal d2" data-editable>模型重要，风险也在持续变化</h2>
+          <p class="lead reveal d3" data-editable>内评模型支撑资本计量、授信审批、贷后管理和风险预警；模型上线后，客户、环境、策略和数据仍在持续变化。</p>
+        </div>
+        <div class="risk-field-v2">
+          <div class="risk-context-v3 reveal-left d2">
+            <div class="eyebrow">WHY IT MATTERS</div>
+            <div class="core" data-editable>内评模型是银行风险决策的重要基础</div>
+            <div class="risk-uses-v3"><span data-editable>资本计量</span><span data-editable>授信审批</span><span data-editable>贷后管理</span><span data-editable>风险预警</span></div>
+          </div>
+          <div class="risk-questions-v3">
+            <div class="risk-check-v2 reveal d3"><div class="idx">01 / ACCURACY</div><strong data-editable>是否准确</strong><p data-editable>评级、评分和风险排序是否还能支撑判断。</p></div>
+            <div class="risk-check-v2 reveal d4"><div class="idx">02 / STABILITY</div><strong data-editable>是否稳定</strong><p data-editable>分布、迁徙和区分能力是否出现异常波动。</p></div>
+            <div class="risk-check-v2 reveal d5"><div class="idx">03 / APPLICABILITY</div><strong data-editable>是否适用</strong><p data-editable>当前客群和业务环境是否仍匹配模型假设。</p></div>
+          </div>
+          <div class="risk-message-v2 reveal d6" data-editable>监控做得慢，风险发现就慢；监控说不清，治理动作就难闭环。</div>
+        </div>
+        <div class="grain"></div>
+      </section>
+
+      <section class="slide slide-diagram">
+        <div class="aurora"></div><canvas class="ribbon-canvas" width="1920" height="1080"></canvas><div class="stage-grid"></div>
+        <div class="topbar"><div class="mini-brand"><svg class="brand-logo" viewBox="0 0 64 64"><rect class="logo-shell" x="8" y="8" width="48" height="48" rx="15"/><path class="logo-orbit" d="M18 42C25 53 42 53 50 38"/><path class="logo-rail" d="M23 19V45"/><path class="logo-rail" d="M41 19V45"/><path class="logo-bridge" d="M23 32H41"/><circle class="logo-dot" cx="49" cy="25" r="3.2"/></svg><span>内评智控Harness</span></div><span>05 / 12</span></div>
+        <div class="page-title v2 wide"><div class="section-kicker reveal d1">项目背景 - 现在怎么监控</div><h2 class="reveal d2" data-editable>既依赖人工串联，也依赖人工判断</h2><p class="lead reveal d3" data-editable>任务、计算、报告和整改被拆散在不同工具中；异常解释、趋势归纳和证据审查更长期依赖个人经验。</p></div>
+        <div class="manual-chain-v2">
+          <div class="manual-step-v2 reveal d2"><div class="manual-copy-v2"><div class="idx">01</div><strong data-editable>任务发起</strong><p data-editable>人工通知、人工跟踪，进度不够透明。</p></div><div class="handoff-v2">人工交接</div></div>
+          <div class="manual-step-v2 reveal d3"><div class="manual-copy-v2"><div class="idx">02</div><strong data-editable>跑数复核</strong><p data-editable>口径维护成本高，跨期一致性依赖经验。</p></div><div class="handoff-v2">人工交接</div></div>
+          <div class="manual-step-v2 reveal d4"><div class="manual-copy-v2"><div class="idx">03</div><strong data-editable>报告整理</strong><p data-editable>复制、搬运、改写，耗时且容易出错。</p></div><div class="handoff-v2">人工交接</div></div>
+          <div class="manual-step-v2 reveal d5"><div class="manual-copy-v2"><div class="idx">04</div><strong data-editable>异常解释</strong><p data-editable>依赖个人经验，分析深度和稳定性不一致。</p></div><div class="handoff-v2">人工交接</div></div>
+          <div class="manual-step-v2 reveal d6"><div class="manual-copy-v2"><div class="idx">05</div><strong data-editable>整改归档</strong><p data-editable>证据、责任、关闭依据不易沉淀。</p></div></div>
+        </div>
+        <div class="closing-line reveal d6" data-editable>传统程序能算指标、判阈值，但难以综合多指标、跨期趋势和历史经验形成稳定分析。</div>
+        <div class="grain"></div>
+      </section>
+
+      <section class="slide slide-diagram">
+        <div class="aurora"></div><canvas class="ribbon-canvas" width="1920" height="1080"></canvas><div class="stage-grid"></div>
+        <div class="topbar"><div class="mini-brand"><svg class="brand-logo" viewBox="0 0 64 64"><rect class="logo-shell" x="8" y="8" width="48" height="48" rx="15"/><path class="logo-orbit" d="M18 42C25 53 42 53 50 38"/><path class="logo-rail" d="M23 19V45"/><path class="logo-rail" d="M41 19V45"/><path class="logo-bridge" d="M23 32H41"/><circle class="logo-dot" cx="49" cy="25" r="3.2"/></svg><span>内评智控Harness</span></div><span>06 / 12</span></div>
+        <div class="page-title v2 wide"><div class="section-kicker reveal d1">项目方案 - 未来怎么监控</div><h2 class="reveal d2" data-editable>程序计算、AI 分析、人工决策</h2><p class="lead reveal d3" data-editable>以监控任务为主线，程序和规则负责确定性判断，AI 负责分析、审查和建议，人工负责证据确认与最终决策。</p></div>
+        <div class="closed-loop-v2">
+          <div class="flow-toolbar-v3"><strong data-editable>监控任务流程 / 2026Q2</strong><span>FLOW VIEW · AUTO LAYOUT</span></div>
+          <div class="flow-lanes-v3 reveal d2"><div class="flow-lane-v3">DETERMINISTIC PROGRAM</div><div class="flow-lane-v3 ai">AI ASSISTANCE</div><div class="flow-lane-v3 human">HUMAN ACCOUNTABILITY</div></div>
+          <svg class="flow-connectors-v3" viewBox="0 0 1684 610" aria-hidden="true">
+            <defs><marker id="flowArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="rgba(190,216,238,0.70)"/></marker><marker id="flowArrowAi" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="rgba(167,139,250,0.82)"/></marker><marker id="flowArrowHuman" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="rgba(118,255,215,0.78)"/></marker></defs>
+            <path d="M260 243 H330" marker-end="url(#flowArrow)"/><path d="M560 243 H640" marker-end="url(#flowArrow)"/><path class="ai-line" d="M930 243 H1010" marker-end="url(#flowArrowAi)"/><path class="human-line" d="M1300 243 H1360" marker-end="url(#flowArrowHuman)"/>
+            <path class="human-line" d="M1500 306 V355 H1155 V400" marker-end="url(#flowArrowHuman)"/><path d="M1300 463 H1360" marker-end="url(#flowArrow)"/><path class="loop-line-v3" d="M1500 526 V566 H145 V306" marker-end="url(#flowArrow)"/>
+          </svg>
+          <div class="flow-node-v3 task reveal d2"><span class="flow-port-v3 out"></span><div class="node-tag">TRIGGER</div><strong data-editable>监控任务</strong><p data-editable>统一入口、周期与责任人</p></div>
+          <div class="flow-node-v3 data reveal d3"><span class="flow-port-v3 in"></span><span class="flow-port-v3 out"></span><div class="node-tag">PROGRAM</div><strong data-editable>数据处理</strong><p data-editable>校验、清洗与批次固化</p></div>
+          <div class="flow-node-v3 rule wide reveal d3"><span class="flow-port-v3 in"></span><span class="flow-port-v3 out"></span><div class="node-tag">RULE ENGINE</div><strong data-editable>指标计算与预警</strong><p data-editable>统一口径、阈值与异常分层</p></div>
+          <div class="flow-node-v3 analysis wide ai reveal d4"><span class="flow-port-v3 in"></span><span class="flow-port-v3 out"></span><div class="node-tag">AI CANDIDATE</div><strong data-editable>AI 候选分析</strong><p data-editable>解释、反方审查与整改建议</p></div>
+          <div class="flow-node-v3 review wide human reveal d5"><span class="flow-port-v3 in"></span><div class="node-tag">HUMAN GATE</div><strong data-editable>人工复核决策</strong><p data-editable>确认依据、结论与责任</p></div>
+          <div class="flow-node-v3 report wide reveal d5"><span class="flow-port-v3 in"></span><span class="flow-port-v3 out"></span><div class="node-tag">OUTPUT</div><strong data-editable>报告生成</strong><p data-editable>自动测试、成稿与审批留痕</p></div>
+          <div class="flow-node-v3 archive wide reveal d6"><span class="flow-port-v3 in"></span><div class="node-tag">CLOSE LOOP</div><strong data-editable>整改归档</strong><p data-editable>验证、关闭并沉淀案例</p></div>
+          <div class="flow-loop-label-v3 reveal d6">NEXT MONITORING CYCLE / 持续回流</div>
+        </div>
+        <div class="grain"></div>
+      </section>
+
+      <section class="slide slide-diagram">
+        <div class="aurora"></div><canvas class="ribbon-canvas" width="1920" height="1080"></canvas><div class="stage-grid"></div>
+        <div class="topbar"><div class="mini-brand"><svg class="brand-logo" viewBox="0 0 64 64"><rect class="logo-shell" x="8" y="8" width="48" height="48" rx="15"/><path class="logo-orbit" d="M18 42C25 53 42 53 50 38"/><path class="logo-rail" d="M23 19V45"/><path class="logo-rail" d="M41 19V45"/><path class="logo-bridge" d="M23 32H41"/><circle class="logo-dot" cx="49" cy="25" r="3.2"/></svg><span>内评智控Harness</span></div><span>07 / 12</span></div>
+        <div class="page-title v2 wide"><div class="section-kicker reveal d1">项目方案 - 未来怎么监控</div><h2 class="reveal d2" data-editable>构建受控 AI 系统架构</h2><p class="lead reveal d3" data-editable>将确定性计算与 AI 候选分析分层运行，AI 推理不能绕过程序规则、证据校验和人工审批。</p></div>
+        <div class="architecture-stage-v2 reveal-scale d2">
+          <div class="architecture-frame-v2">
+            <div class="arch-grid-v2">
+              <div class="arch-column-v2 reveal d2"><div class="layer-id">01 / ORCHESTRATE</div><h3 data-editable>流程调度层</h3><div class="arch-list-v2"><span>监控任务编排</span><span>状态流转与时限</span><span>审批整改与归档</span></div></div>
+              <div class="arch-column-v2 reveal d3"><div class="layer-id">02 / EXECUTE</div><h3 data-editable>确定性执行层</h3><div class="arch-list-v2"><span>数据校验与清洗</span><span>指标计算与规则预警</span><span>报告生成与自动测试</span></div></div>
+              <div class="arch-column-v2 core reveal d4"><div class="layer-id">03 / REASON</div><h3 data-editable>AI 推理增强层</h3><div class="arch-list-v2"><span>异常解释与归因假设</span><span>反方审查与合规检查</span><span>摘要生成与整改建议</span></div></div>
+              <div class="arch-column-v2 reveal d5"><div class="layer-id">04 / KNOWLEDGE</div><h3 data-editable>知识支撑层</h3><div class="arch-list-v2"><span>指标口径与制度规则</span><span>阈值配置与报告模板</span><span>历史异常与整改案例</span></div></div>
+            </div>
+            <div class="architecture-foundation-v2 reveal d6"><strong>可信治理底座</strong><span>权限控制</span><span>版本管理</span><span>证据链</span><span>审计追踪</span></div>
+          </div>
+        </div>
+        <div class="grain"></div>
+      </section>
+
+      <section class="slide">
+        <div class="aurora"></div><canvas class="ribbon-canvas" width="1920" height="1080"></canvas><div class="stage-grid"></div>
+        <div class="topbar"><div class="mini-brand"><svg class="brand-logo" viewBox="0 0 64 64"><rect class="logo-shell" x="8" y="8" width="48" height="48" rx="15"/><path class="logo-orbit" d="M18 42C25 53 42 53 50 38"/><path class="logo-rail" d="M23 19V45"/><path class="logo-rail" d="M41 19V45"/><path class="logo-bridge" d="M23 32H41"/><circle class="logo-dot" cx="49" cy="25" r="3.2"/></svg><span>内评智控Harness</span></div><span>08 / 12</span></div>
+        <div class="page-title v2 wide"><div class="section-kicker reveal d1">项目方案 - 未来怎么监控</div><h2 class="reveal d2" data-editable>AI 嵌入每期监控任务</h2><p class="lead reveal d3" data-editable>AI 不是独立聊天工具，而是读取指标、预警、历史趋势和证据上下文，在任务中生成可复核的候选分析。</p></div>
+        <div class="prototype-v2 reveal-scale d3">
+          <div class="prototype-bar-v2"><div class="prototype-title-v2" data-editable>IRB-Corp-01 / 2026Q2 监控任务</div><div class="prototype-status-v2"><span>最近更新 14:32</span><strong>预警复核中</strong></div></div>
+          <div class="prototype-body-v2">
+            <div class="proto-side-v2">
+              <div class="proto-label-v2">TASK PROFILE</div>
+              <div class="proto-meta-v2"><div class="proto-meta-row-v2"><span>模型</span><strong>IRB-Corp-01</strong></div><div class="proto-meta-row-v2"><span>周期</span><strong>2026Q2</strong></div><div class="proto-meta-row-v2"><span>负责人</span><strong>模型管理岗</strong></div><div class="proto-meta-row-v2"><span>数据批次</span><strong>Batch 24</strong></div><div class="proto-meta-row-v2"><span>审批进度</span><strong>2 / 4</strong></div><div class="proto-meta-row-v2"><span>证据留痕</span><strong>12 条</strong></div></div>
+            </div>
+            <div class="proto-main-v2">
+              <div class="proto-label-v2">MONITORING SIGNALS</div>
+              <div class="proto-metrics-v2"><div class="proto-metric-v2"><span>区分能力</span><strong style="color:var(--amber)">0.20</strong></div><div class="proto-metric-v2"><span>稳定性</span><strong>0.12</strong></div><div class="proto-metric-v2"><span>审慎性</span><strong style="color:var(--green)">通过</strong></div><div class="proto-metric-v2"><span>准确性</span><strong style="color:var(--green)">通过</strong></div><div class="proto-metric-v2"><span>推翻率</span><strong style="color:var(--amber)">5.1%</strong></div></div>
+              <div class="proto-trend-v2"><svg viewBox="0 0 760 260" aria-label="KS值跨期趋势"><defs><linearGradient id="trendGradient"><stop offset="0" stop-color="#58f0ff"/><stop offset="1" stop-color="#8b5cff"/></linearGradient></defs><path d="M0 48 C78 56 112 45 176 82 C238 118 274 93 336 135 C398 178 452 142 516 184 C584 228 638 189 760 218" fill="none" stroke="rgba(88,240,255,0.10)" stroke-width="16" filter="blur(5px)"/><path class="trend-line-v2" d="M0 48 C78 56 112 45 176 82 C238 118 274 93 336 135 C398 178 452 142 516 184 C584 228 638 189 760 218"/></svg></div>
+            </div>
+            <div class="proto-ai-v2">
+              <div class="proto-label-v2">AI ATTRIBUTION ANALYSIS</div><h3 data-editable>AI 归因分析</h3><p data-editable>候选结论绑定指标、趋势和历史证据，经人工确认后进入正式报告。</p>
+              <div class="ai-finding-v2"><strong>KS 值偏低、持续下降</strong><p>当前区分能力为 0.20，近两期呈下行趋势，建议优先复核客群结构与样本表现。</p></div>
+              <div class="ai-finding-v2"><strong>归因假设：样本与策略变化</strong><p>已关联稳定性、推翻率和历史趋势，待结合业务策略变化完成复核。</p></div>
+              <div class="ai-review-v2">进入人工复核</div>
+            </div>
+          </div>
+        </div>
+        <div class="grain"></div>
+      </section>
+
+      <section class="slide slide-diagram">
+        <div class="aurora"></div><canvas class="ribbon-canvas" width="1920" height="1080"></canvas><div class="stage-grid"></div>
+        <div class="topbar"><div class="mini-brand"><svg class="brand-logo" viewBox="0 0 64 64"><rect class="logo-shell" x="8" y="8" width="48" height="48" rx="15"/><path class="logo-orbit" d="M18 42C25 53 42 53 50 38"/><path class="logo-rail" d="M23 19V45"/><path class="logo-rail" d="M41 19V45"/><path class="logo-bridge" d="M23 32H41"/><circle class="logo-dot" cx="49" cy="25" r="3.2"/></svg><span>内评智控Harness</span></div><span>09 / 12</span></div>
+        <div class="page-title v2 wide"><div class="section-kicker reveal d1">项目方案 - 未来怎么监控</div><h2 class="reveal d2" data-editable>AI 输出必须可复核</h2><p class="lead reveal d3" data-editable>通过角色拆分、结构化输出、报告自动测试和人工审批，让 AI 候选结论有依据、可验证、可追责。</p></div>
+        <div class="ai-pipeline-v2">
+          <div class="ai-stage-v2 reveal d2"><div class="idx">01 / ROLES</div><h3 data-editable>AI 角色拆分</h3><p data-editable>分析、反方审查、摘要、合规检查和整改建议分别执行。</p><div class="role">避免单一角色自说自话</div></div>
+          <div class="ai-stage-v2 reveal d3"><div class="idx">02 / STRUCTURE</div><h3 data-editable>结构化输出</h3><p data-editable>统一输出结论、证据、证据强度、不可断言事项和验证路径。</p><div class="role">每个判断都有依据</div></div>
+          <div class="ai-stage-v2 reveal d4"><div class="idx">03 / TEST</div><h3 data-editable>报告自动测试</h3><p data-editable>检查数字一致性、异常覆盖、结论冲突和禁用措辞。</p><div class="role">通过测试后再提交</div></div>
+          <div class="ai-stage-v2 reveal d5"><div class="idx">04 / APPROVE</div><h3 data-editable>人工复核审批</h3><p data-editable>核对证据，选择采纳、修改或退回，最终结论由人负责。</p><div class="role">保留责任与审计记录</div></div>
+          <div class="ai-guardrail-v2 reveal d6"><strong>GOVERNANCE GATE</strong><span>证据链</span><span>报告测试</span><span>人工审批</span></div>
+        </div>
+        <div class="ai-boundary-v2 reveal d6" data-editable>AI 不修改生产数据，不改变预警等级，不自动关闭问题，不形成最终治理结论。</div>
+        <div class="grain"></div>
+      </section>
+
+      <section class="slide slide-diagram">
+        <div class="aurora"></div><canvas class="ribbon-canvas" width="1920" height="1080"></canvas><div class="stage-grid"></div>
+        <div class="topbar"><div class="mini-brand"><svg class="brand-logo" viewBox="0 0 64 64"><rect class="logo-shell" x="8" y="8" width="48" height="48" rx="15"/><path class="logo-orbit" d="M18 42C25 53 42 53 50 38"/><path class="logo-rail" d="M23 19V45"/><path class="logo-rail" d="M41 19V45"/><path class="logo-bridge" d="M23 32H41"/><circle class="logo-dot" cx="49" cy="25" r="3.2"/></svg><span>内评智控Harness</span></div><span>10 / 12</span></div>
+        <div class="page-title v2 wide"><div class="section-kicker reveal d1">项目方案 - 未来怎么监控</div><h2 class="reveal d2" data-editable>三类模型统一建设</h2><p class="lead reveal d3" data-editable>面向本次建设范围内的三类64个模型，统一建设程序规则、AI 分析和可信治理能力，并通过差异化配置适配不同模型。</p></div>
+        <div class="coverage-stage-v2">
+          <div class="coverage-dual-v4">
+            <div class="coverage-side-v4 reveal-left d2"><div class="super">ONE</div><h3 data-editable>一套智能治理能力</h3><p data-editable>程序计算、规则预警、AI 分析、报告测试和人工审批集中建设。</p></div>
+            <div class="coverage-side-v4 right reveal d3"><div class="super">ALL</div><h3 data-editable>本次覆盖64个模型</h3><p data-editable>三类模型统一运行，通过差异化配置保留模型特征。</p></div>
+          </div>
+          <div class="capability-caption-v4 reveal d3"><span>五项能力统一建设</span><span>SHARED CAPABILITIES / 01—05</span></div>
+          <div class="capability-ledger-v4">
+            <div class="capability-cell-v4 reveal d2"><div class="idx">01 / CONTEXT</div><strong>数据上下文</strong></div>
+            <div class="capability-cell-v4 reveal d3"><div class="idx">02 / RULES</div><strong>规则口径</strong></div>
+            <div class="capability-cell-v4 ai reveal d4"><div class="idx">03 / AI</div><strong>AI 协作</strong></div>
+            <div class="capability-cell-v4 reveal d5"><div class="idx">04 / REPORT</div><strong>报告标准</strong></div>
+            <div class="capability-cell-v4 reveal d6"><div class="idx">05 / GOVERN</div><strong>治理流程</strong></div>
+          </div>
+          <div class="coverage-scope-v4 reveal d5">
+            <div class="coverage-scope-label-v4"><span>本次建设范围</span><span>MODEL SCOPE / 64</span></div>
+            <div class="coverage-model-v4"><span>非零售评级模型</span><b>42</b></div>
+            <div class="coverage-model-v4"><span>小微评分模型</span><b>3</b></div>
+            <div class="coverage-model-v4"><span>分池模型</span><b>19</b></div>
+          </div>
+        </div>
+        <div class="grain"></div>
+      </section>
+
+      <section class="slide slide-editorial">
+        <div class="aurora"></div><canvas class="ribbon-canvas" width="1920" height="1080"></canvas><div class="stage-grid"></div>
+        <div class="topbar"><div class="mini-brand"><svg class="brand-logo" viewBox="0 0 64 64"><rect class="logo-shell" x="8" y="8" width="48" height="48" rx="15"/><path class="logo-orbit" d="M18 42C25 53 42 53 50 38"/><path class="logo-rail" d="M23 19V45"/><path class="logo-rail" d="M41 19V45"/><path class="logo-bridge" d="M23 32H41"/><circle class="logo-dot" cx="49" cy="25" r="3.2"/></svg><span>内评智控Harness</span></div><span>11 / 12</span></div>
+        <div class="page-title v2 wide"><div class="section-kicker reveal d1">项目价值</div><h2 class="reveal d2" data-editable>AI 提升的不只是效率</h2><p class="lead reveal d3" data-editable>AI 减少重复分析和报告整理，更重要的是提升分析完整性、审查质量和治理可追溯性。</p></div>
+        <div class="value-equation-v2"><div class="term reveal-left d2">AI 提效</div><div class="op reveal d3">+</div><div class="term reveal d3">治理质量</div><div class="op reveal d4">=</div><div class="term result reveal d5">可信智能治理</div></div>
+        <div class="value-evidence-v2">
+          <div class="value-row-v2 reveal d4"><div class="kind">EFFICIENCY</div><div class="value-proof-v2"><strong>更快</strong><span>减少跑数、搬数和报告整理时间。</span></div><div class="value-proof-v2"><strong>更早</strong><span>及时暴露异常，识别跨期趋势。</span></div></div>
+          <div class="value-row-v2 reveal d5"><div class="kind">GOVERNANCE</div><div class="value-proof-v2"><strong>更准</strong><span>统一口径和规则，减少手工差错。</span></div><div class="value-proof-v2"><strong>更清</strong><span>结论与指标、阈值、证据和审批相关联。</span></div><div class="value-proof-v2"><strong>可复用</strong><span>能力可复用于模型开发、验证和持续监控。</span></div></div>
+        </div>
+        <div class="grain"></div>
+      </section>
+
+      <section class="slide">
+        <div class="aurora"></div><canvas class="ribbon-canvas" width="1920" height="1080"></canvas><div class="stage-grid"></div>
+        <div class="topbar"><div class="mini-brand"><svg class="brand-logo" viewBox="0 0 64 64"><rect class="logo-shell" x="8" y="8" width="48" height="48" rx="15"/><path class="logo-orbit" d="M18 42C25 53 42 53 50 38"/><path class="logo-rail" d="M23 19V45"/><path class="logo-rail" d="M41 19V45"/><path class="logo-bridge" d="M23 32H41"/><circle class="logo-dot" cx="49" cy="25" r="3.2"/></svg><span>内评智控Harness</span></div><span>12 / 12</span></div>
+        <div class="final-stage">
+          <div>
+            <svg class="final-logo reveal-scale d1" viewBox="0 0 64 64" aria-label="内评智控Harness logo"><rect class="logo-shell" x="8" y="8" width="48" height="48" rx="15"/><path class="logo-orbit" d="M18 42C25 53 42 53 50 38"/><path class="logo-rail" d="M23 19V45"/><path class="logo-rail" d="M41 19V45"/><path class="logo-bridge" d="M23 32H41"/><circle class="logo-dot" cx="49" cy="25" r="3.2"/></svg>
+            <div class="final-title reveal d2" data-editable>内评智控Harness</div>
+            <div class="final-sentence reveal d3" data-editable>让模型治理，从一次监控，走向持续进化。</div>
+          </div>
+        </div>
+        <div class="grain"></div>
+      </section>
+    </main>
+  </div>
+
+  <div class="progress"><div class="progress-bar" id="progressBar"></div></div>
+  <div class="nav-hint">← → / Space / Swipe · R replay · E edit</div>
+  <div class="edit-hotzone"></div>
+  <button class="edit-toggle" id="editToggle" title="Edit mode (E)">E</button>
+
+  <script>
+    /* ===========================================
+       SLIDE PRESENTATION CONTROLLER
+       =========================================== */
+    class SlidePresentation {
+      constructor() {
+        this.stage = document.getElementById("deckStage");
+        this.slides = Array.from(document.querySelectorAll(".slide"));
+        this.progress = document.getElementById("progressBar");
+        this.currentSlide = 0;
+        this.touchStartX = 0;
+        this.wheelLock = false;
+        this.setupStageScale();
+        this.setupKeyboardNav();
+        this.setupTouchNav();
+        this.setupWheelNav();
+        this.showSlide(0);
+      }
+
+      setupStageScale() {
+        const scale = () => {
+          const factor = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+          const x = (window.innerWidth - 1920 * factor) / 2;
+          const y = (window.innerHeight - 1080 * factor) / 2;
+          this.stage.style.transform = `translate(${x}px, ${y}px) scale(${factor})`;
+        };
+        scale();
+        window.addEventListener("resize", scale);
+      }
+
+      setupKeyboardNav() {
+        document.addEventListener("keydown", (event) => {
+          const editing = document.body.classList.contains("editing");
+          if (event.target?.getAttribute?.("contenteditable") === "true") return;
+          if (["ArrowRight", "PageDown", " "].includes(event.key)) this.next();
+          if (["ArrowLeft", "PageUp"].includes(event.key)) this.prev();
+          if (event.key === "Home") this.showSlide(0);
+          if (event.key === "End") this.showSlide(this.slides.length - 1);
+          if ((event.key === "r" || event.key === "R") && !editing) this.replay();
+        });
+      }
+
+      setupTouchNav() {
+        window.addEventListener("touchstart", (event) => { this.touchStartX = event.changedTouches[0].clientX; }, { passive: true });
+        window.addEventListener("touchend", (event) => {
+          const delta = event.changedTouches[0].clientX - this.touchStartX;
+          if (Math.abs(delta) > 70) delta < 0 ? this.next() : this.prev();
+        }, { passive: true });
+      }
+
+      setupWheelNav() {
+        window.addEventListener("wheel", (event) => {
+          if (this.wheelLock || Math.abs(event.deltaY) < 38) return;
+          this.wheelLock = true;
+          event.deltaY > 0 ? this.next() : this.prev();
+          window.setTimeout(() => { this.wheelLock = false; }, 680);
+        }, { passive: true });
+      }
+
+      showSlide(index) {
+        this.currentSlide = Math.max(0, Math.min(index, this.slides.length - 1));
+        this.slides.forEach((slide, i) => {
+          slide.classList.toggle("active", i === this.currentSlide);
+          slide.classList.toggle("visible", i === this.currentSlide);
+        });
+        this.progress.style.width = `${((this.currentSlide + 1) / this.slides.length) * 100}%`;
+        const canvas = this.slides[this.currentSlide].querySelector(".ribbon-canvas");
+        if (canvas && !canvas._ribbonField) canvas._ribbonField = new RibbonField(canvas);
+        window.dispatchEvent(new CustomEvent("ribbon:slide", { detail: { index: this.currentSlide } }));
+      }
+
+      next() { this.showSlide(this.currentSlide + 1); }
+      prev() { this.showSlide(this.currentSlide - 1); }
+      replay() {
+        const slide = this.slides[this.currentSlide];
+        slide.classList.remove("visible");
+        window.setTimeout(() => slide.classList.add("visible"), 80);
+        window.dispatchEvent(new CustomEvent("ribbon:replay"));
+      }
+    }
+
+    /* ===========================================
+       ANIMATED RIBBON CANVAS
+       =========================================== */
+    class RibbonField {
+      constructor(canvas) {
+        this.canvas = canvas;
+        this.ctx = canvas.getContext("2d");
+        this.t = Math.random() * 400;
+        this.particles = Array.from({ length: 70 }, () => ({
+          x: Math.random() * 1920,
+          y: Math.random() * 1080,
+          r: 0.8 + Math.random() * 2.0,
+          a: 0.06 + Math.random() * 0.24,
+          s: 0.16 + Math.random() * 0.52
+        }));
+        window.addEventListener("ribbon:replay", () => { this.t = 0; });
+        this.draw();
+      }
+
+      drawRibbon(offset, width, colorA, colorB, alpha, lift) {
+        const ctx = this.ctx;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        const grad = ctx.createLinearGradient(170, 900, 1760, 220);
+        grad.addColorStop(0, "rgba(20, 80, 255, 0)");
+        grad.addColorStop(0.28, colorA);
+        grad.addColorStop(0.58, colorB);
+        grad.addColorStop(1, "rgba(120, 92, 255, 0)");
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = width;
+        ctx.shadowColor = colorA;
+        ctx.shadowBlur = 38;
+        ctx.beginPath();
+        for (let i = 0; i <= 1; i += 0.006) {
+          const x = -140 + i * 2220;
+          const y = 780 - Math.sin(i * Math.PI * 1.15 + offset) * 320 - Math.sin(i * Math.PI * 3.15 + offset * 0.72) * 92 + lift;
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      drawParticles() {
+        const ctx = this.ctx;
+        ctx.save();
+        for (const p of this.particles) {
+          const x = (p.x + this.t * p.s * 16) % 1920;
+          const y = p.y + Math.sin(this.t * 0.018 + p.x * 0.01) * 9;
+          ctx.beginPath();
+          ctx.fillStyle = `rgba(160, 225, 255, ${p.a})`;
+          ctx.arc(x, y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      drawGlow() {
+        const ctx = this.ctx;
+        const pulse = 0.5 + Math.sin(this.t * 0.018) * 0.5;
+        const g = ctx.createRadialGradient(1060, 780, 40, 1060, 780, 760);
+        g.addColorStop(0, `rgba(40, 140, 255, ${0.14 + pulse * 0.06})`);
+        g.addColorStop(0.36, "rgba(94, 69, 255, 0.11)");
+        g.addColorStop(1, "rgba(0, 0, 0, 0)");
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 1920, 1080);
+      }
+
+      draw() {
+        const ctx = this.ctx;
+        ctx.clearRect(0, 0, 1920, 1080);
+        this.drawGlow();
+        this.drawRibbon(this.t * 0.012, 34, "rgba(46, 160, 255, 0.48)", "rgba(125, 82, 255, 0.34)", 0.40, 24);
+        this.drawRibbon(this.t * 0.014 + 0.9, 10, "rgba(92, 240, 255, 0.70)", "rgba(65, 114, 255, 0.52)", 0.52, -4);
+        this.drawRibbon(this.t * 0.01 + 2.0, 18, "rgba(103, 72, 255, 0.25)", "rgba(32, 137, 255, 0.28)", 0.28, 142);
+        this.drawParticles();
+        this.t += 1;
+        requestAnimationFrame(() => this.draw());
+      }
+    }
+
+    /* ===========================================
+       INLINE EDITING
+       =========================================== */
+    class InlineEditor {
+      constructor() {
+        this.isActive = false;
+        this.button = document.getElementById("editToggle");
+        this.hotzone = document.querySelector(".edit-hotzone");
+        this.storageKey = "neiping-harness-v1.4-edits-20260710b";
+        this.hideTimeout = null;
+        this.load();
+        this.bind();
+      }
+
+      bind() {
+        this.button.addEventListener("click", () => this.toggleEditMode());
+        this.hotzone.addEventListener("mouseenter", () => { clearTimeout(this.hideTimeout); this.button.classList.add("show"); });
+        this.hotzone.addEventListener("mouseleave", () => {
+          this.hideTimeout = setTimeout(() => { if (!this.isActive) this.button.classList.remove("show"); }, 400);
+        });
+        this.button.addEventListener("mouseenter", () => clearTimeout(this.hideTimeout));
+        this.button.addEventListener("mouseleave", () => {
+          this.hideTimeout = setTimeout(() => { if (!this.isActive) this.button.classList.remove("show"); }, 400);
+        });
+        this.hotzone.addEventListener("click", () => this.toggleEditMode());
+        document.addEventListener("keydown", (event) => {
+          if ((event.key === "e" || event.key === "E") && event.target?.getAttribute?.("contenteditable") !== "true") this.toggleEditMode();
+          if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") { event.preventDefault(); this.save(); }
+        });
+        document.querySelectorAll("[data-editable]").forEach((el, index) => {
+          el.dataset.editId = `edit-${index}`;
+          el.addEventListener("input", () => this.save());
+        });
+      }
+
+      toggleEditMode() {
+        this.isActive = !this.isActive;
+        document.body.classList.toggle("editing", this.isActive);
+        this.button.classList.toggle("active", this.isActive);
+        this.button.classList.add("show");
+        document.querySelectorAll("[data-editable]").forEach((el) => {
+          el.setAttribute("contenteditable", this.isActive ? "true" : "false");
+        });
+      }
+
+      save() {
+        const data = {};
+        document.querySelectorAll("[data-editable]").forEach((el) => { data[el.dataset.editId] = el.innerHTML; });
+        localStorage.setItem(this.storageKey, JSON.stringify(data));
+      }
+
+      load() {
+        const raw = localStorage.getItem(this.storageKey);
+        if (!raw) return;
+        try {
+          const data = JSON.parse(raw);
+          document.querySelectorAll("[data-editable]").forEach((el, index) => {
+            const key = `edit-${index}`;
+            if (data[key]) el.innerHTML = data[key];
+          });
+        } catch (_) {}
+      }
+    }
+
+    const deck = new SlidePresentation();
+    new InlineEditor();
+  </script>
+</body>
+</html>
